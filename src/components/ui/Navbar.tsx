@@ -55,9 +55,18 @@ export default function Navbar({ loggedIn, overlay = false, activeHref, links = 
       <div className="relative flex items-center justify-between px-6 py-4 md:px-10">
         <nav aria-label="Primary" className="hidden gap-2 md:flex">
           {links.map((l) => <a key={l.href} href={l.href} aria-current={l.href === activeHref ? "page" : undefined} className={linkCls(l.href === activeHref)}>{l.label}</a>)}
+          {authContext?.user?.role === "admin" && (
+            <a
+              href="#/admin"
+              className="rounded-full px-3 py-2 text-xs font-semibold text-purple-600 bg-purple-50 hover:bg-purple-100 transition flex items-center gap-1.5"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
+              Admin
+            </a>
+          )}
         </nav>
         <div className="md:hidden">
-          <Dropdown trigger={<span className={`grid h-9 w-9 place-items-center rounded-full ${overlay ? "bg-white/10" : "bg-surface"}`}><MenuIcon size={18} /></span>} items={[...links.map((l) => ({ label: l.label, href: l.href })), ...(isUserLoggedIn ? [] : [{ label: "Login", href: "#/login" }, { label: "Pricing", href: "#/pricing" }])]} />
+          <Dropdown trigger={<span className={`grid h-9 w-9 place-items-center rounded-full ${overlay ? "bg-white/10" : "bg-surface"}`}><MenuIcon size={18} /></span>} items={[...links.map((l) => ({ label: l.label, href: l.href })), ...(authContext?.user?.role === "admin" ? [{ label: "Admin Panel", href: "#/admin" }] : []), ...(isUserLoggedIn ? [] : [{ label: "Login", href: "#/login" }, { label: "Pricing", href: "#/pricing" }])]} />
         </div>
         <Logo overlay={overlay} />
         {isUserLoggedIn ? (
@@ -68,6 +77,7 @@ export default function Navbar({ loggedIn, overlay = false, activeHref, links = 
               items={[
                 { label: "My trips", href: "#/trips" },
                 { label: "Profile", href: "#/profile" },
+                ...(authContext?.user?.role === "admin" ? [{ label: "🛡️ Admin Panel", href: "#/admin" }] : []),
                 { label: "Settings", href: "#/settings/account" },
                 { label: "Help", href: "#/help" },
                 {

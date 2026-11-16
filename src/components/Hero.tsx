@@ -7,9 +7,11 @@ const pill = "rounded-full border border-white/25 bg-white/10 backdrop-blur px-4
 interface HeroProps {
   variant?: "landing" | "home";
   onPlanTrip?: () => void;
+  onLogin?: () => void;
+  onSignup?: () => void;
 }
 
-export default function Hero({ variant = "landing", onPlanTrip }: HeroProps) {
+export default function Hero({ variant = "landing", onPlanTrip, onLogin, onSignup }: HeroProps) {
   let authContext: ReturnType<typeof useAuth> | null = null;
   try {
     authContext = useAuth();
@@ -56,7 +58,17 @@ export default function Hero({ variant = "landing", onPlanTrip }: HeroProps) {
             </div>
           ) : (
             <nav className="ml-auto flex items-center gap-3">
-              <a className={`${nav} md:hidden`} href="#/home">Home</a><a className={nav} href="#/login">Login</a><a className={pill} href="#/signup">Signup</a>
+              <a className={`${nav} md:hidden`} href="#/home">Home</a>
+              {onLogin ? (
+                <button type="button" onClick={onLogin} className={`${nav} cursor-pointer`}>Login</button>
+              ) : (
+                <a className={nav} href="#/login">Login</a>
+              )}
+              {onSignup ? (
+                <button type="button" onClick={onSignup} className={`${pill} cursor-pointer`}>Signup</button>
+              ) : (
+                <a className={pill} href="#/signup">Signup</a>
+              )}
             </nav>
           )}
         </header>
@@ -73,12 +85,21 @@ export default function Hero({ variant = "landing", onPlanTrip }: HeroProps) {
               Plan a trip <span>→</span>
             </button>
           ) : (
-            <a
-              href={isLoggedIn ? "#/trips" : "#/signup"}
-              className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-semibold text-navy hover:bg-white/90 transition shadow-card"
+            <button
+              type="button"
+              onClick={() => {
+                if (isLoggedIn) {
+                  location.hash = "#/trips";
+                } else if (onSignup) {
+                  onSignup();
+                } else {
+                  location.hash = "#/signup";
+                }
+              }}
+              className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-semibold text-navy hover:bg-white/90 transition shadow-card cursor-pointer"
             >
               Plan a trip <span>→</span>
-            </a>
+            </button>
           )}
         </div>
         <div className="absolute bottom-5 left-1/2 -translate-x-1/2 text-white/80">↓</div>

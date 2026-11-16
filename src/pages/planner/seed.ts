@@ -1,6 +1,6 @@
 import type { Trip } from "../../data";
 
-export type Place = { id: string; name: string; category: string; note: string; x: number; y: number; rating?: number; day?: number; time?: string; cost?: number; photo?: string };
+export type Place = { id: string; name: string; category: string; note: string; x: number; y: number; lat?: number; lng?: number; rating?: number; day?: number; time?: string; cost?: number; photo?: string };
 export type Reservation = { id: string; type: string; name: string; date: string; confirmation: string; start?: string; end?: string; files?: string[]; notes?: string };
 export type Expense = { id: string; name: string; category: string; amount: number; currency?: string; paidBy?: string; split?: string[] };
 export type Note = { id: string; text: string };
@@ -17,34 +17,34 @@ export const hashPos = (s: string) => {
   return { x: 16 + (h % 68), y: 18 + ((h >> 8) % 62) };
 };
 
-const p = (name: string, category: string, x: number, y: number, rating: number, note = "", day?: number): Place => ({ id: uid(), name, category, note, x, y, rating, day });
+const p = (name: string, category: string, x: number, y: number, rating: number, note = "", day?: number, lat?: number, lng?: number): Place => ({ id: uid(), name, category, note, x, y, rating, day, lat, lng });
 
 const presets: Record<string, () => Place[]> = {
   paris: () => [
-    p("Eiffel Tower", "Landmark", 34, 58, 4.7, "Book summit tickets ahead.", 1),
-    p("Louvre Museum", "Museum", 58, 40, 4.8, "Closed on Tuesdays.", 1),
-    p("Montmartre", "Neighborhood", 66, 18, 4.6, "", 2),
-    p("Seine River cruise", "Activity", 46, 52, 4.5, "Golden hour departure.", 2),
-    p("Musée d'Orsay", "Museum", 50, 56, 4.7, ""),
-    p("Café de Flore", "Café", 52, 64, 4.3, ""),
+    p("Eiffel Tower", "Landmark", 34, 58, 4.7, "Book summit tickets ahead.", 1, 48.8584, 2.2945),
+    p("Louvre Museum", "Museum", 58, 40, 4.8, "Closed on Tuesdays.", 1, 48.8606, 2.3376),
+    p("Montmartre", "Neighborhood", 66, 18, 4.6, "", 2, 48.8867, 2.3431),
+    p("Seine River cruise", "Activity", 46, 52, 4.5, "Golden hour departure.", 2, 48.8590, 2.2980),
+    p("Musée d'Orsay", "Museum", 50, 56, 4.7, "", undefined, 48.8599, 2.3266),
+    p("Café de Flore", "Café", 52, 64, 4.3, "", undefined, 48.8542, 2.3325),
   ],
   london: () => [
-    p("Tower Bridge", "Landmark", 72, 52, 4.7, "", 1),
-    p("British Museum", "Museum", 42, 28, 4.8, "Free entry.", 1),
-    p("Borough Market", "Food", 62, 58, 4.6, "Go hungry.", 2),
-    p("Big Ben", "Landmark", 38, 62, 4.7, ""),
+    p("Tower Bridge", "Landmark", 72, 52, 4.7, "", 1, 51.5055, -0.0754),
+    p("British Museum", "Museum", 42, 28, 4.8, "Free entry.", 1, 51.5194, -0.1270),
+    p("Borough Market", "Food", 62, 58, 4.6, "Go hungry.", 2, 51.5055, -0.0910),
+    p("Big Ben", "Landmark", 38, 62, 4.7, "", undefined, 51.5007, -0.1246),
   ],
   kyoto: () => [
-    p("Fushimi Inari Shrine", "Shrine", 66, 74, 4.8, "Go at sunrise.", 1),
-    p("Kinkaku-ji", "Temple", 24, 22, 4.6, "", 2),
-    p("Arashiyama Bamboo Grove", "Nature", 12, 44, 4.5, "", 2),
-    p("Nishiki Market", "Food", 52, 46, 4.5, ""),
-    p("Gion district", "Neighborhood", 62, 40, 4.6, ""),
+    p("Fushimi Inari Shrine", "Shrine", 66, 74, 4.8, "Go at sunrise.", 1, 34.9671, 135.7727),
+    p("Kinkaku-ji", "Temple", 24, 22, 4.6, "", 2, 35.0394, 135.7292),
+    p("Arashiyama Bamboo Grove", "Nature", 12, 44, 4.5, "", 2, 35.0170, 135.6713),
+    p("Nishiki Market", "Food", 52, 46, 4.5, "", undefined, 35.0050, 135.7649),
+    p("Gion district", "Neighborhood", 62, 40, 4.6, "", undefined, 35.0037, 135.7772),
   ],
   lisbon: () => [
-    p("Alfama", "Neighborhood", 60, 44, 4.6, "", 1),
-    p("Belém Tower", "Landmark", 16, 66, 4.5, "", 2),
-    p("LX Factory", "Shopping", 26, 56, 4.4, ""),
+    p("Alfama", "Neighborhood", 60, 44, 4.6, "", 1, 38.7118, -9.1296),
+    p("Belém Tower", "Landmark", 16, 66, 4.5, "", 2, 38.6916, -9.2160),
+    p("LX Factory", "Shopping", 26, 56, 4.4, "", undefined, 38.7037, -9.1783),
   ],
 };
 

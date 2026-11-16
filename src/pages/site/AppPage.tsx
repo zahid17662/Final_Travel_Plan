@@ -1,6 +1,7 @@
 import { Button, Container, Page, unsplash } from "../../components/ui";
 import { CheckIcon, MapIcon, CalendarIcon, UsersIcon, DownloadIcon, SparkleIcon, PinIcon } from "../../components/ui";
 import { H2 } from "./bits";
+import GoogleLeafletMap from "../../components/map/GoogleLeafletMap";
 
 function Phone({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
@@ -29,15 +30,23 @@ function ItineraryScreen() {
 }
 
 function MapScreen() {
+  const parisMarkers = [
+    { id: "1", name: "Louvre", lat: 48.8606, lng: 2.3376, label: 1 },
+    { id: "2", name: "Eiffel Tower", lat: 48.8584, lng: 2.2945, label: 2 },
+    { id: "3", name: "Montmartre", lat: 48.8867, lng: 2.3431, label: 3 },
+  ];
   return (
     <div className="relative h-full bg-ocean-100" aria-hidden="true">
-      <svg viewBox="0 0 200 400" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice">
-        <path d="M-10 120 C60 90 90 160 210 130" stroke="#fff" strokeWidth="10" fill="none" /><path d="M40 -10 C70 120 20 260 90 410" stroke="#fff" strokeWidth="7" fill="none" />
-        <path d="M120 -10 C110 140 170 250 130 410" stroke="#fff" strokeWidth="5" fill="none" />
-        <path d="M50 90 C70 150 120 190 110 250 S140 320 100 350" stroke="#1F2B5E" strokeWidth="2.5" strokeDasharray="2 7" strokeLinecap="round" fill="none" />
-        {[[50, 90], [110, 250], [100, 350]].map(([x, y], i) => <g key={i}><circle cx={x} cy={y} r="11" fill="#1F2B5E" /><text x={x} y={y + 3.5} fontSize="10" fontWeight="700" fill="#fff" textAnchor="middle">{i + 1}</text></g>)}
-      </svg>
-      <div className="absolute inset-x-3 bottom-4 rounded-xl bg-white p-2.5 shadow-pop"><p className="text-[11px] font-bold">Eiffel Tower</p><p className="text-[10px] text-navy/55">12 min walk · 0.9 km</p></div>
+      <GoogleLeafletMap
+        center={[48.8584, 2.2945]}
+        zoom={12}
+        markers={parisMarkers}
+        showControls={false}
+        allowLayerSwitch={false}
+        showGoogleLink={false}
+        showRouteLines={true}
+      />
+      <div className="absolute inset-x-3 bottom-4 rounded-xl bg-white p-2.5 shadow-pop z-[400]"><p className="text-[11px] font-bold">Eiffel Tower</p><p className="text-[10px] text-navy/55">12 min walk · 0.9 km</p></div>
     </div>
   );
 }

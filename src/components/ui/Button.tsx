@@ -17,7 +17,7 @@ const sizes: Record<ButtonSize, string> = {
   lg: "px-8 py-3.5 text-sm",
 };
 
-type Common = { variant?: ButtonVariant; size?: ButtonSize; icon?: ReactNode; className?: string; children?: ReactNode; loading?: boolean };
+type Common = { variant?: ButtonVariant; size?: ButtonSize; icon?: ReactNode; className?: string; children?: ReactNode; loading?: boolean; disabled?: boolean };
 type AsButton = Common & ButtonHTMLAttributes<HTMLButtonElement> & { href?: undefined };
 type AsLink = Common & AnchorHTMLAttributes<HTMLAnchorElement> & { href: string };
 

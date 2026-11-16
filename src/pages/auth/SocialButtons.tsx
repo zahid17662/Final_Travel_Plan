@@ -1,4 +1,7 @@
-import { Button } from "../../components/ui";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Button, useToast } from "../../components/ui";
+import { useAuth } from "../../context/AuthContext";
 
 const Google = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -23,21 +26,55 @@ const Facebook = () => (
 
 interface SocialButtonsProps {
   onSelect?: (provider: string) => void;
+  onSuccess?: () => void;
+  onGoogleClick?: () => void;
 }
 
-export default function SocialButtons({ onSelect }: SocialButtonsProps) {
+export default function SocialButtons({ onSelect, onSuccess, onGoogleClick }: SocialButtonsProps) {
+  const { loginWithSocial } = useAuth();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [loadingProvider, setLoadingProvider] = useState<string | null>(null);
+
   const items = [
     { name: "Google", id: "google", icon: <Google /> },
     { name: "Apple", id: "apple", icon: <Apple /> },
     { name: "Facebook", id: "facebook", icon: <Facebook /> },
   ] as const;
 
-  const handleOAuth = (id: string, name: string) => {
+  const handleOAuth = async (id: string, name: string) => {
+    if (id === "google" && onGoogleClick) {
+      onGoogleClick();
+      return;
+    }
+
     if (onSelect) {
       onSelect(name);
+      return;
     }
-    // Redirect to backend OAuth flow: /auth/{provider}/login
-    window.location.href = `/auth/${id}/login`;
+
+    try {
+      setLoadingProvider(id);
+      await loginWithSocial(id);
+      toast.show({
+        title: `Welcome!`,
+        description: `Successfully signed in with ${name}.`,
+        tone: "success",
+      });
+      if (onSuccess) {
+        onSuccess();
+      } else {
+        navigate("/home", { replace: true });
+      }
+    } catch {
+      toast.show({
+        title: "Sign in failed",
+        description: `Could not sign in with ${name}.`,
+        tone: "error",
+      });
+    } finally {
+      setLoadingProvider(null);
+    }
   };
 
   return (
@@ -49,6 +86,8 @@ export default function SocialButtons({ onSelect }: SocialButtonsProps) {
           size="lg"
           className="w-full !py-3"
           icon={icon}
+          loading={loadingProvider === id}
+          disabled={!!loadingProvider}
           onClick={() => handleOAuth(id, name)}
         >
           Continue with {name}

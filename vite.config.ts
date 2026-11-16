@@ -16,6 +16,18 @@ export default defineConfig(({ mode }) => {
     build: {
       sourcemap: emitSourcemaps ? 'inline' : false,
       minify: !emitSourcemaps,
+      rolldownOptions: {
+        output: {
+          // Split heavy vendor libraries into separately cached chunks.
+          codeSplitting: {
+            groups: [
+              { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/, priority: 30 },
+              { name: 'vendor-map', test: /node_modules[\\/](leaflet|d3-geo|d3-array|topojson-client|world-atlas)[\\/]/, priority: 20 },
+              { name: 'vendor-forms', test: /node_modules[\\/](react-hook-form|@hookform|zod)[\\/]/, priority: 10 },
+            ],
+          },
+        },
+      },
     },
     plugins: [
 react(),

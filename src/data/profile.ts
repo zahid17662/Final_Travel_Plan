@@ -39,3 +39,15 @@ export const toggleVisited = (name: string): string[] => {
   const next: Manual = now ? { added: m.added.filter((c) => c !== name), removed: tripCountries().includes(name) ? [...m.removed, name] : m.removed } : { added: [...m.added, name], removed: m.removed.filter((c) => c !== name) };
   write(VK, next); return visitedCountries();
 };
+
+const VK_CITIES = "tp_visited_cities";
+export const cityOfTrip = (destination: string) => destination.split(",")[0]?.trim() ?? "";
+export const tripCities = () => Array.from(new Set(loadTrips().filter((t) => t.status === "past").map((t) => cityOfTrip(t.destination)).filter(Boolean)));
+export const loadManualCities = (): Manual => { try { const r = localStorage.getItem(VK_CITIES); return r ? (JSON.parse(r) as Manual) : { added: [], removed: [] }; } catch { return { added: [], removed: [] }; } };
+export const visitedCities = (): string[] => { const m = loadManualCities(); return Array.from(new Set([...tripCities(), ...m.added])).filter((c) => !m.removed.includes(c)); };
+export const toggleVisitedCity = (name: string): string[] => {
+  const m = loadManualCities(); const now = visitedCities().includes(name);
+  const next: Manual = now ? { added: m.added.filter((c) => c !== name), removed: tripCities().includes(name) ? [...m.removed, name] : m.removed } : { added: [...m.added, name], removed: m.removed.filter((c) => c !== name) };
+  write(VK_CITIES, next); return visitedCities();
+};
+

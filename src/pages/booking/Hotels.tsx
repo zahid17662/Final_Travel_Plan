@@ -5,6 +5,8 @@ import type { DateRange } from "../../components/ui";
 import { amenityList, hotelCities, hotelPhoto, hotelsX } from "../../data/booking";
 import type { HotelX } from "../../data/booking";
 import { AddToTripModal, ScoreBadge, Stars, scoreWord } from "./common";
+import GoogleLeafletMap, { type MapMarker } from "../../components/map/GoogleLeafletMap";
+import { getCityCenter, getGoogleMapsSearchUrl, resolveLocation } from "../../data/geo";
 
 const nightsOf = (r: DateRange) => (r.start && r.end ? Math.max(1, Math.round((+r.end - +r.start) / 86400000)) : 1);
 const fmtDate = (d?: Date) => (d ? d.toISOString().slice(0, 10) : "");
@@ -53,19 +55,58 @@ function HotelCard({ h, nights, guests, onAdd, active, onHover }: { h: HotelX; n
   );
 }
 
-function PriceMap({ list, active, onPick, nights }: { list: HotelX[]; active?: string; onPick: (id: string) => void; nights: number }) {
+function PriceMap({ list, active, onPick }: { list: HotelX[]; active?: string; onPick: (id: string) => void; nights: number }) {
+  const city = list[0]?.city || "Paris";
+  const center = useMemo(() => getCityCenter(city), [city]);
+
+  const markers: MapMarker[] = useMemo(() => {
+    return list.map((h) => {
+      const [lat, lng] = resolveLocation(h.name, h.city, h);
+      return {
+        id: h.id,
+        name: h.name,
+        lat,
+        lng,
+        price: h.price,
+      };
+    });
+  }, [list]);
+
+  const activeHotel = list.find((h) => h.id === active);
+  const activeMarker = markers.find((m) => m.id === active);
+
   return (
     <div className="relative h-full min-h-[30rem] overflow-hidden rounded-3xl bg-ocean-100 shadow-card">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden="true">
-        <path d="M0 74 C20 62 34 82 54 70 S88 62 100 70 V100 H0Z" className="fill-ocean-300/50" /><path d="M-5 24 C20 30 28 14 50 24 S85 32 105 18" className="stroke-white" strokeWidth="2.4" fill="none" />
-        <path d="M18 -5 C22 30 40 50 36 105 M72 -5 C66 36 78 56 68 105" className="stroke-white/80" strokeWidth="1.4" fill="none" />
-        <rect x="6" y="38" width="14" height="12" rx="3" className="fill-white/60" /><rect x="76" y="78" width="16" height="12" rx="3" className="fill-white/60" /><rect x="44" y="6" width="12" height="8" rx="3" className="fill-white/60" />
-      </svg>
-      {list.map((h) => (
-        <button key={h.id} type="button" onClick={() => onPick(h.id)} style={{ left: `${h.x}%`, top: `${h.y}%` }} aria-label={`${h.name}, $${h.price} per night`}
-          className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full px-3 py-1.5 text-xs font-bold ring-2 ring-white transition ${active === h.id ? "z-10 scale-110 bg-navy text-white shadow-pop" : "bg-white text-navy shadow-card hover:scale-105"}`}>${h.price}</button>
-      ))}
-      <p className="absolute bottom-3 left-3 rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold shadow-card">{list.length} stays · prices per night{nights > 1 ? "" : ""}</p>
+      <GoogleLeafletMap
+        center={center}
+        markers={markers}
+        selectedId={active}
+        onSelectMarker={(id) => {
+          if (id) onPick(id);
+        }}
+        showRouteLines={false}
+        showControls={true}
+        allowLayerSwitch={true}
+        showGoogleLink={true}
+      />
+      <div className="absolute bottom-3 left-3 z-[400] flex items-center gap-2">
+        <p className="rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-navy shadow-card backdrop-blur">
+          {list.length} stays · prices per night
+        </p>
+        {activeHotel && (
+          <a
+            href={getGoogleMapsSearchUrl(activeHotel.name, activeMarker?.lat, activeMarker?.lng, activeHotel.city)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 rounded-full bg-navy px-2.5 py-1 text-[11px] font-bold text-white shadow-pop transition hover:bg-navy-900"
+          >
+            <span>Open in Google Maps</span>
+            <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+            </svg>
+          </a>
+        )}
+      </div>
     </div>
   );
 }

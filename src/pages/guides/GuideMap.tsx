@@ -1,22 +1,73 @@
+import { useMemo } from "react";
+import GoogleLeafletMap, { type MapMarker } from "../../components/map/GoogleLeafletMap";
+import { getCityCenter, getGoogleMapsSearchUrl, resolveLocation } from "../../data/geo";
 import { PinIcon } from "../../components/ui";
 
-type Pin = { id: string; name: string; x: number; y: number };
+type Pin = { id: string; name: string; x: number; y: number; lat?: number; lng?: number };
 
-export default function GuideMap({ pins, selected, onSelect, label }: { pins: Pin[]; selected?: string; onSelect: (id: string) => void; label: string }) {
+export default function GuideMap({
+  pins,
+  selected,
+  onSelect,
+  label,
+}: {
+  pins: Pin[];
+  selected?: string;
+  onSelect: (id: string) => void;
+  label: string;
+}) {
+  const center = useMemo(() => getCityCenter(label), [label]);
+
+  const markers: MapMarker[] = useMemo(() => {
+    return pins.map((p, idx) => {
+      const [lat, lng] = resolveLocation(p.name, label, p);
+      return {
+        id: p.id,
+        name: p.name,
+        lat,
+        lng,
+        label: idx + 1,
+      };
+    });
+  }, [pins, label]);
+
+  const selectedMarker = markers.find((m) => m.id === selected);
+
   return (
     <div className="relative h-full min-h-[18rem] w-full overflow-hidden rounded-3xl bg-ocean-100 shadow-card">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden="true">
-        <rect width="100" height="100" className="fill-ocean-100" />
-        <path d="M0 70 C20 58 34 78 54 66 S88 58 100 66 V100 H0Z" className="fill-ocean-300/50" />
-        <path d="M-5 22 C20 28 28 12 50 22 S85 30 105 16" className="stroke-white" strokeWidth="2.4" fill="none" />
-        <path d="M18 -5 C22 30 40 50 36 105 M72 -5 C66 36 78 56 68 105" className="stroke-white/80" strokeWidth="1.4" fill="none" />
-        <rect x="6" y="36" width="14" height="12" rx="3" className="fill-white/60" /><rect x="76" y="76" width="16" height="12" rx="3" className="fill-white/60" /><rect x="44" y="6" width="12" height="8" rx="3" className="fill-white/60" />
-      </svg>
-      {pins.map((p, i) => (
-        <button key={p.id} type="button" aria-label={p.name} aria-pressed={selected === p.id} onClick={() => onSelect(p.id)} style={{ left: `${p.x}%`, top: `${p.y}%` }}
-          className={`absolute grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-xs font-bold ring-2 ring-white transition ${selected === p.id ? "z-10 scale-125 bg-navy text-white shadow-pop" : "bg-white text-navy shadow-card hover:scale-110"}`}>{i + 1}</button>
-      ))}
-      <p className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold shadow-card"><PinIcon size={12} />{label}</p>
+      <GoogleLeafletMap
+        center={center}
+        markers={markers}
+        selectedId={selected}
+        onSelectMarker={(id) => {
+          if (id) onSelect(id);
+        }}
+        showRouteLines={false}
+        showControls={true}
+        allowLayerSwitch={true}
+        showGoogleLink={true}
+      />
+
+      <div className="absolute bottom-3 left-3 z-[400] flex items-center gap-2">
+        <p className="inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-navy shadow-card backdrop-blur">
+          <PinIcon size={12} />
+          {label}
+        </p>
+
+        {selectedMarker && (
+          <a
+            href={getGoogleMapsSearchUrl(selectedMarker.name, selectedMarker.lat, selectedMarker.lng, label)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 rounded-full bg-navy px-2.5 py-1 text-[11px] font-bold text-white shadow-pop transition hover:bg-navy-900"
+          >
+            <span>Open in Google Maps</span>
+            <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+            </svg>
+          </a>
+        )}
+      </div>
     </div>
   );
 }

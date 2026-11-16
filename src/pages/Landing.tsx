@@ -1,5 +1,9 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Hero from "../components/Hero";
+import AuthModal from "../components/auth/AuthModal";
+import GoogleAccountChooserModal from "../components/auth/GoogleAccountChooserModal";
 
 const features = [
   ["01", "Itinerary builder", "Drop places into days, reorder stops, and see travel times between them."],
@@ -14,6 +18,7 @@ const guides = [
 ];
 
 export default function Landing() {
+  const navigate = useNavigate();
   let authContext: ReturnType<typeof useAuth> | null = null;
   try {
     authContext = useAuth();
@@ -22,9 +27,46 @@ export default function Landing() {
   }
   const isLoggedIn = Boolean(authContext?.isAuthenticated);
 
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [googleChooserOpen, setGoogleChooserOpen] = useState(false);
+
+  const openAuth = (mode: "login" | "signup") => {
+    if (mode === "signup") {
+      setGoogleChooserOpen(true);
+    } else {
+      setAuthMode("login");
+      setAuthOpen(true);
+    }
+  };
+
   return (
     <div className="bg-white">
-      <Hero />
+      {/* Google OAuth Account Chooser Popup (matching user screenshot) */}
+      <GoogleAccountChooserModal
+        open={googleChooserOpen}
+        onClose={() => setGoogleChooserOpen(false)}
+        onSuccess={() => navigate("/home")}
+        onSwitchToEmail={() => {
+          setGoogleChooserOpen(false);
+          setAuthMode("signup");
+          setAuthOpen(true);
+        }}
+      />
+
+      {/* Standard Email / Quick Demo Auth Modal */}
+      <AuthModal
+        open={authOpen}
+        initialMode={authMode}
+        onClose={() => setAuthOpen(false)}
+        onSuccess={() => navigate("/home")}
+        onOpenGoogleAccountChooser={() => setGoogleChooserOpen(true)}
+      />
+
+      <Hero
+        onLogin={() => openAuth("login")}
+        onSignup={() => openAuth("signup")}
+      />
 
       <section id="features" className="mx-auto max-w-6xl px-6 py-28 text-center">
         <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-navy/50">Why Travel Plan</p>
@@ -65,8 +107,20 @@ export default function Landing() {
         <h2 className="text-4xl font-extrabold uppercase tracking-tight md:text-6xl">Your next trip starts here</h2>
         <p className="mt-5 text-sm text-navy/60">Free-to-use. Plan solo or with your whole crew.</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <a href={isLoggedIn ? "#/home" : "#/signup"} className="rounded-full bg-navy px-7 py-3 text-xs font-semibold text-white hover:opacity-90">Start planning</a>
-          <a href="#/app" className="rounded-full border border-navy/15 px-7 py-3 text-xs font-semibold hover:bg-navy/5">Get the app →</a>
+          <button
+            type="button"
+            onClick={() => {
+              if (isLoggedIn) {
+                navigate("/home");
+              } else {
+                openAuth("signup");
+              }
+            }}
+            className="rounded-full bg-navy px-7 py-3 text-xs font-semibold text-white hover:opacity-90 transition cursor-pointer"
+          >
+            Start planning
+          </button>
+          <a href="#/app" className="rounded-full border border-navy/15 px-7 py-3 text-xs font-semibold hover:bg-navy/5 transition">Get the app →</a>
         </div>
       </section>
 

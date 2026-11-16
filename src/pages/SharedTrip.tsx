@@ -75,7 +75,7 @@ function Body({ trip, doc, owner, names }: { trip: Trip; doc: Doc; owner: string
             )) : <EmptyState title="Nothing planned yet" description="The owner hasn't added any places to this trip." />}
           </div>
           <aside aria-label="Map" className="h-[24rem] overflow-hidden rounded-3xl shadow-card lg:sticky lg:top-6 lg:h-[34rem]">
-            <MapPanel readOnly places={doc.places} nearby={[]} selectedId={selected} onSelect={setSelected} onAddNearby={() => {}} onSearchArea={() => {}} searching={false} />
+            <MapPanel readOnly destination={trip.destination} places={doc.places} nearby={[]} selectedId={selected} onSelect={setSelected} onAddNearby={() => {}} onSearchArea={() => {}} searching={false} />
           </aside>
         </div>
 

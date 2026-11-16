@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Badge, Button, CalendarIcon, Chip, Container, EmptyState, GlobeIcon, Page, PinIcon, PlusIcon, StarIcon, UsersIcon, GuideCard, unsplash } from "../../components/ui";
 import PlanTripModal from "../../components/trip/PlanTripModal";
 import { guides } from "../../data";
 import { dests, findDest, months } from "../../data/explore";
 import type { Dest } from "../../data/explore";
-import { hashPos } from "../planner/seed";
+import GoogleLeafletMap, { type MapMarker } from "../../components/map/GoogleLeafletMap";
+import { getCityCenter, getGoogleMapsSearchUrl, resolveLocation } from "../../data/geo";
 
 const H = ({ id, children, sub }: { id: string; children: string; sub?: string }) => (
   <div className="mb-5"><h2 id={id} className="font-display text-3xl uppercase tracking-wide md:text-4xl">{children}</h2>{sub && <p className="mt-1 text-sm text-navy/60">{sub}</p>}</div>
@@ -45,29 +46,77 @@ function Weather({ d }: { d: Dest }) {
 
 function MapSection({ d }: { d: Dest }) {
   const [sel, setSel] = useState(0);
-  const pins = d.attractions.map((a) => ({ ...a, ...hashPos(a.name + d.slug) }));
+  const center = useMemo(() => getCityCenter(d.name), [d.name]);
+
+  const markers: MapMarker[] = useMemo(() => {
+    return d.attractions.map((a, i) => {
+      const [lat, lng] = resolveLocation(a.name, d.name);
+      return {
+        id: `attr-${i}`,
+        name: a.name,
+        lat,
+        lng,
+        label: i + 1,
+        rating: a.rating,
+      };
+    });
+  }, [d.attractions, d.name]);
+
+  const selectedAttr = d.attractions[sel];
+  const selectedMarker = markers[sel];
+
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
       <div className="relative aspect-[16/10] overflow-hidden rounded-3xl bg-ocean-100 shadow-card">
-        <svg viewBox="0 0 100 62" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden="true">
-          <rect width="100" height="62" className="fill-ocean-100" />
-          <path d="M0 40 C20 30 30 48 52 38 S88 30 100 38 V62 H0Z" className="fill-ocean-300/50" />
-          <path d="M-5 14 C20 18 28 8 50 14 S85 20 105 10" className="stroke-white" strokeWidth="2.4" fill="none" />
-          <path d="M18 -5 C22 20 40 30 36 70 M70 -5 C64 22 76 34 66 70" className="stroke-white/80" strokeWidth="1.4" fill="none" />
-          <rect x="6" y="22" width="14" height="9" rx="3" className="fill-white/60" /><rect x="76" y="44" width="16" height="10" rx="3" className="fill-white/60" /><rect x="44" y="4" width="12" height="7" rx="3" className="fill-white/60" />
-        </svg>
-        {pins.map((p, i) => (
-          <button key={p.name} type="button" onClick={() => setSel(i)} aria-label={p.name} aria-pressed={sel === i}
-            style={{ left: `${p.x}%`, top: `${p.y}%` }} className={`absolute grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-xs font-bold ring-2 ring-white transition ${sel === i ? "z-10 scale-125 bg-navy text-white shadow-pop" : "bg-white text-navy shadow-card hover:scale-110"}`}>{i + 1}</button>
-        ))}
-        <p className="absolute bottom-3 left-3 rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold shadow-card"><PinIcon size={12} /> {d.name}, {d.country}</p>
+        <GoogleLeafletMap
+          center={center}
+          markers={markers}
+          selectedId={selectedMarker?.id}
+          onSelectMarker={(id) => {
+            const idx = markers.findIndex((m) => m.id === id);
+            if (idx !== -1) setSel(idx);
+          }}
+          showRouteLines={false}
+          showControls={true}
+          allowLayerSwitch={true}
+          showGoogleLink={true}
+        />
+        <div className="absolute bottom-3 left-3 z-[400] flex items-center gap-2">
+          <p className="rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold shadow-card text-navy backdrop-blur">
+            <PinIcon size={12} className="inline mr-1" /> {d.name}, {d.country}
+          </p>
+          {selectedAttr && (
+            <a
+              href={getGoogleMapsSearchUrl(selectedAttr.name, selectedMarker?.lat, selectedMarker?.lng, d.name)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-full bg-navy px-2.5 py-1 text-[11px] font-bold text-white shadow-pop transition hover:bg-navy-900"
+            >
+              <span>Open in Google Maps</span>
+              <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              </svg>
+            </a>
+          )}
+        </div>
       </div>
       <ol className="space-y-2">
-        {pins.map((p, i) => (
+        {d.attractions.map((p, i) => (
           <li key={p.name}>
-            <button type="button" onClick={() => setSel(i)} className={`flex w-full items-center gap-3 rounded-2xl bg-white p-3 text-left shadow-card transition ${sel === i ? "ring-2 ring-ocean-500" : "hover:shadow-pop"}`}>
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-navy text-xs font-bold text-white">{i + 1}</span>
-              <span className="min-w-0"><span className="block truncate text-sm font-bold">{p.name}</span><span className="block text-xs text-navy/60">{p.time}</span></span>
+            <button
+              type="button"
+              onClick={() => setSel(i)}
+              className={`flex w-full items-center gap-3 rounded-2xl bg-white p-3 text-left shadow-card transition ${
+                sel === i ? "ring-2 ring-ocean-500" : "hover:shadow-pop"
+              }`}
+            >
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-navy text-xs font-bold text-white">
+                {i + 1}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-bold">{p.name}</span>
+                <span className="block text-xs text-navy/60">{p.time}</span>
+              </span>
             </button>
           </li>
         ))}

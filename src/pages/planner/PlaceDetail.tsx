@@ -3,18 +3,41 @@ import { Badge, Button, PinIcon, Modal, Select, StarIcon } from "../../component
 import { ClockIcon } from "./glyphs";
 import { placeInfo } from "./itineraryData";
 import { unsplash } from "../../components/ui";
+import GoogleLeafletMap from "../../components/map/GoogleLeafletMap";
+import { getGoogleMapsSearchUrl, resolveLocation } from "../../data/geo";
 
 export type Candidate = { id?: string; name: string; category: string; rating?: number; x: number; y: number; day?: number };
 
-function MiniMap({ x, y }: { x: number; y: number }) {
+function MiniMap({ x, y, name, city }: { x: number; y: number; name?: string; city?: string }) {
+  const [lat, lng] = resolveLocation(name || "", city, { x, y });
   return (
-    <svg viewBox="0 0 100 60" className="h-40 w-full rounded-2xl bg-ocean-100" role="img" aria-label="Location on map" preserveAspectRatio="xMidYMid slice">
-      <rect width="100" height="60" fill="#e8eef5" />
-      <path d="M0 40 C 25 30, 45 52, 100 36 L100 60 L0 60Z" fill="#cfe6f2" />
-      {[10, 30, 50].map((v) => <path key={v} d={`M0 ${v} H100`} stroke="#fff" strokeWidth="1.4" />)}
-      {[20, 45, 70, 90].map((v) => <path key={v} d={`M${v} 0 V60`} stroke="#fff" strokeWidth="1.4" />)}
-      <g transform={`translate(${x} ${y * 0.6})`}><circle r="6" fill="#1F2B5E" opacity=".15" /><circle r="3" fill="#1F2B5E" stroke="#fff" strokeWidth="1" /></g>
-    </svg>
+    <div className="relative h-44 w-full overflow-hidden rounded-2xl bg-ocean-100 shadow-card">
+      <GoogleLeafletMap
+        center={[lat, lng]}
+        zoom={15}
+        markers={[{ id: "detail", name: name || "Place", lat, lng }]}
+        showRouteLines={false}
+        showControls={true}
+        allowLayerSwitch={true}
+        showGoogleLink={true}
+      />
+      <div className="absolute bottom-2.5 left-2.5 z-[400]">
+        <a
+          href={getGoogleMapsSearchUrl(name || "Location", lat, lng, city)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-navy shadow-pop transition hover:bg-white"
+        >
+          <svg className="h-3.5 w-3.5 text-ocean-500" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
+          </svg>
+          <span>Open in Google Maps</span>
+          <svg className="h-3 w-3 text-navy/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+          </svg>
+        </a>
+      </div>
+    </div>
   );
 }
 
@@ -52,7 +75,7 @@ export default function PlaceDetail({ place, city, days, onClose, onSubmit }: {
           <div className="flex gap-2"><dt className="mt-0.5 text-navy/55"><PinIcon size={16} /><span className="sr-only">Address</span></dt><dd>{info.address}</dd></div>
           <div className="flex gap-2"><dt className="mt-0.5 text-navy/55"><ClockIcon size={16} /><span className="sr-only">Hours</span></dt><dd>{info.hours}</dd></div>
         </dl>
-        <MiniMap x={place.x} y={place.y} />
+        <MiniMap x={place.x} y={place.y} name={place.name} city={city} />
         <section aria-label="Reviews">
           <h3 className="mb-3 text-sm font-extrabold">Reviews</h3>
           <ul className="space-y-3">

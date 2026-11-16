@@ -3,6 +3,8 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Avatar, Badge, Button, CheckIcon, Container, EmptyState, Page, PinIcon } from "../../components/ui";
 import { getHotel, hotelPhoto } from "../../data/booking";
 import { AddToTripModal, ScoreBadge, Stars, scoreWord } from "./common";
+import GoogleLeafletMap from "../../components/map/GoogleLeafletMap";
+import { getGoogleMapsDirectionsUrl, getGoogleMapsSearchUrl, resolveLocation } from "../../data/geo";
 
 export default function HotelDetail() {
   const { id } = useParams();
@@ -52,10 +54,38 @@ export default function HotelDetail() {
               </div>
               <ul className="mt-4 space-y-3">{h.review.map((r) => <li key={r.name} className="flex gap-3 rounded-3xl bg-white p-4 shadow-card"><Avatar name={r.name} /><div className="min-w-0 flex-1"><p className="text-xs font-bold">{r.name} <span className="font-normal text-navy/50">· {r.date}</span></p><p className="mt-1 text-sm">{r.text}</p></div><ScoreBadge n={r.score} /></li>)}</ul></section>
             <section aria-labelledby="mp"><h2 id="mp" className="font-display text-3xl uppercase tracking-wide">Location</h2>
-              <div className="relative mt-4 aspect-[16/8] overflow-hidden rounded-3xl bg-ocean-100 shadow-card">
-                <svg viewBox="0 0 100 50" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden="true"><path d="M0 36 C20 28 34 44 54 34 S88 28 100 34 V50 H0Z" className="fill-ocean-300/50" /><path d="M-5 12 C20 16 28 6 50 12 S85 18 105 8" className="stroke-white" strokeWidth="2" fill="none" /><path d="M18 -5 C22 20 40 28 36 55 M72 -5 C66 22 78 30 68 55" className="stroke-white/80" strokeWidth="1.2" fill="none" /></svg>
-                <span role="img" aria-label={h.name} style={{ left: `${h.x}%`, top: `${h.y / 2}%` }} className="absolute grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-navy text-white shadow-pop ring-2 ring-white"><PinIcon size={16} /></span>
-                <p className="absolute bottom-3 left-3 rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold shadow-card">{h.area}, {h.city}</p></div></section>
+              {(() => {
+                const [lat, lng] = resolveLocation(h.name, h.city, h);
+                return (
+                  <div className="relative mt-4 aspect-[16/8] overflow-hidden rounded-3xl bg-ocean-100 shadow-card">
+                    <GoogleLeafletMap
+                      center={[lat, lng]}
+                      zoom={15}
+                      markers={[{ id: h.id, name: h.name, lat, lng, label: "$" }]}
+                      showRouteLines={false}
+                      showControls={true}
+                      allowLayerSwitch={true}
+                      showGoogleLink={true}
+                    />
+                    <div className="absolute bottom-3 left-3 z-[400] flex items-center gap-2">
+                      <p className="rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-navy shadow-card backdrop-blur">
+                        <PinIcon size={12} className="inline mr-1" />{h.area}, {h.city}
+                      </p>
+                      <a
+                        href={getGoogleMapsDirectionsUrl(h.name, lat, lng)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full bg-navy px-2.5 py-1 text-[11px] font-bold text-white shadow-pop transition hover:bg-navy-900"
+                      >
+                        <span>Directions in Google Maps</span>
+                        <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                        </svg>
+                      </a>
+                    </div>
+                  </div>
+                );
+              })()}</section>
           </div>
           <aside className="h-fit rounded-3xl bg-white p-5 shadow-pop lg:sticky lg:top-6" aria-label="Booking summary">
             <p className="text-xs text-navy/55">From</p><p className="text-4xl font-extrabold">${best.price}<span className="text-sm font-normal text-navy/55"> / night</span></p>

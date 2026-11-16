@@ -34,6 +34,12 @@ def decode_access_token(token: str) -> Optional[dict]:
     except Exception:
         return None
 
+def create_refresh_token(data: dict) -> str:
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc) + timedelta(days=30)
+    to_encode.update({"exp": expire, "type": "refresh"})
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
 def get_current_user(
     authorization: Optional[str] = Header(None),
     access_token: Optional[str] = Cookie(None),
@@ -53,7 +59,7 @@ def get_current_user(
         )
 
     payload = decode_access_token(token)
-    if not payload or "sub" not in payload:
+    if not payload or "sub" not in payload or payload.get("type") == "refresh":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",
@@ -63,7 +69,7 @@ def get_current_user(
     user_id = payload["sub"]
     with db.cursor() as cur:
         cur.execute(
-            "SELECT id, email, name, handle, avatar_url, bio, is_active FROM users WHERE id = %s",
+            "SELECT id, email, name, handle, role, avatar_url, bio, is_active, token_version FROM users WHERE id = %s",
             (user_id,),
         )
         user = cur.fetchone()
@@ -72,6 +78,13 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found or inactive",
+        )
+
+    if payload.get("tv", 0) != user.get("token_version", 0):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has been revoked. Please sign in again.",
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
     return user

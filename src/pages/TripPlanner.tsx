@@ -4,7 +4,7 @@ import {
   AvatarGroup, Badge, Button, CalendarIcon, EmptyState, Input, Modal, PlusIcon, Select, ShareIcon, Tabs, ToastProvider, Toggle,
   unsplash, useToast,
 } from "../components/ui";
-import { currentUser, loadTrips, persistTrips } from "../data";
+import { currentUser, loadTrips, persistTrips, saveTrip } from "../data";
 import { loadShare, saveShare } from "./planner/collab";
 import type { Share } from "./planner/collab";
 import { CommentsProvider } from "./planner/comments";
@@ -22,6 +22,7 @@ import Itinerary from "./planner/Itinerary";
 import { hashPos, nearbyIdeas, seedDoc, uid } from "./planner/seed";
 import type { Doc } from "./planner/seed";
 import { useHistory } from "./planner/useHistory";
+import { useLiveCollab } from "./planner/useLiveCollab";
 
 const tabItems = ["Overview", "Itinerary", "Reservations", "Budget", "Notes", "Checklist"].map((l) => ({ id: l.toLowerCase(), label: l }));
 
@@ -65,6 +66,18 @@ function Planner({ initial }: { initial: Trip }) {
   const others = share.members.filter((m) => m.role !== "owner");
   const { online, editing } = useSimulatedPresence(others, doc.places);
 
+  const { connected: wsConnected } = useLiveCollab({
+    tripId: trip.id,
+    userName: currentUser.name,
+    onEvent: (event) => {
+      if (event.type === "place_added" && event.place) {
+        show({ title: "Live Sync", description: `${event.actor || "Collaborator"} added ${event.place.name}`, tone: "info" });
+      } else if (event.type === "route_optimized") {
+        show({ title: "Route Updated", description: `${event.actor || "Collaborator"} optimized day route`, tone: "success" });
+      }
+    },
+  });
+
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
@@ -80,8 +93,8 @@ function Planner({ initial }: { initial: Trip }) {
     setSelectedId(id);
     if (id) { setTab("overview"); requestAnimationFrame(() => document.getElementById(`place-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" })); }
   };
-  const addPlace = (name: string, pos = hashPos(name), category = "Activity") =>
-    set((d) => ({ ...d, places: [...d.places, { id: uid(), name, category, note: "", x: pos.x, y: pos.y }] }));
+  const addPlace = (name: string, pos: { x: number; y: number; lat?: number; lng?: number } = hashPos(name), category = "Activity") =>
+    set((d) => ({ ...d, places: [...d.places, { id: uid(), name, category, note: "", x: pos.x, y: pos.y, lat: pos.lat, lng: pos.lng }] }));
   const searchArea = () => {
     setSearching(true);
     setTimeout(() => {
@@ -102,18 +115,19 @@ function Planner({ initial }: { initial: Trip }) {
   const common = { doc, set, selectedId, onSelect: select, onHover: setHoverId, onAdd: (n: string) => addPlace(n) };
   const pane = {
     overview: <Overview {...common} onSeeReservations={() => changeTab("reservations")} />,
-    itinerary: <Itinerary doc={doc} set={set} start={trip.start} city={trip.destination.split(",")[0]} selectedId={selectedId} onSelect={select} onHover={setHoverId} />,
+    itinerary: <Itinerary doc={doc} set={set} start={trip.start} city={(trip.destination || "").split(",")[0]} selectedId={selectedId} onSelect={select} onHover={setHoverId} />,
     reservations: <Reservations doc={doc} set={set} tripId={trip.id} />,
     budget: <Budget doc={doc} set={set} travelers={travelers} />,
     notes: <Notes doc={doc} set={set} />,
     checklist: <Checklist doc={doc} set={set} />,
-  }[tab];
+  }[tab as "overview" | "itinerary" | "reservations" | "budget" | "notes" | "checklist"] ?? null;
 
   return (
     <CommentsProvider tripId={trip.id} enabled={comments} seed={doc.places[0] && others.length ? { placeId: doc.places[0].id, place: doc.places[0].name, by: others[0].name, replyBy: (others[1] ?? others[0]).name } : undefined}>
     <EditingProvider value={editing}>
     <div className="flex h-dvh flex-col bg-surface text-navy">
       <TopBar title={trip.title} canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} offline={offline} onOffline={goOffline} onSettings={() => setModal("settings")} onShare={() => setModal("share")}
+        liveSync={wsConnected}
         presence={<PresenceBar you={currentUser.name} others={others} online={online} />} />
       <div className="relative flex min-h-0 flex-1">
         <div ref={scroller} className={`min-h-0 flex-1 overflow-y-auto lg:block lg:w-[55%] lg:flex-none ${mobile === "map" ? "hidden" : ""}`}>
@@ -141,8 +155,8 @@ function Planner({ initial }: { initial: Trip }) {
           <main className="px-5 py-6 pb-28 sm:px-8 lg:pb-10">{pane}</main>
         </div>
         <aside aria-label="Map" className={`min-h-0 flex-1 p-0 lg:block lg:w-[45%] lg:flex-none lg:p-3 lg:pl-0 ${mobile === "list" ? "hidden" : ""}`}>
-          <MapPanel places={doc.places} nearby={nearby} selectedId={selectedId} hoverId={hoverId} onSelect={select} onSearchArea={searchArea} searching={searching}
-            onAddNearby={(n) => { addPlace(n.name, { x: n.x, y: n.y }, "Suggestion"); setNearby((l) => l.filter((x) => x.id !== n.id)); show({ title: `Added ${n.name}` }); }} />
+          <MapPanel destination={trip.destination} places={doc.places} nearby={nearby} selectedId={selectedId} hoverId={hoverId} onSelect={select} onSearchArea={searchArea} searching={searching}
+            onAddNearby={(n) => { addPlace(n.name, { x: n.x, y: n.y, lat: n.lat, lng: n.lng }, "Suggestion"); setNearby((l) => l.filter((x) => x.id !== n.id)); show({ title: `Added ${n.name}` }); }} />
         </aside>
         <button type="button" onClick={() => setMobile(mobile === "list" ? "map" : "list")} className="fixed bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-full bg-navy px-6 py-3 text-sm font-bold text-white shadow-pop lg:hidden">
           {mobile === "list" ? "Show map" : "Show list"}
@@ -168,10 +182,63 @@ function Planner({ initial }: { initial: Trip }) {
 
 export default function TripPlanner() {
   const { id } = useParams();
-  const trip = loadTrips().find((t) => t.id === id);
+  const [trip, setTrip] = useState<Trip | null>(() => loadTrips().find((t) => t.id === id) ?? null);
+  const [loading, setLoading] = useState(!trip);
+
+  useEffect(() => {
+    if (!id) return;
+    const local = loadTrips().find((t) => t.id === id);
+    if (local) {
+      setTrip(local);
+      setLoading(false);
+      return;
+    }
+    const fetchApiTrip = async () => {
+      try {
+        const token = localStorage.getItem("tp_auth_token");
+        const headers: Record<string, string> = { Accept: "application/json" };
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+        const res = await fetch(`/api/trips/${id}`, { headers, credentials: "include" });
+        if (res.ok) {
+          const data = await res.json();
+          const mapped: Trip = {
+            id: data.id,
+            title: data.title,
+            destination: data.destination,
+            dates: data.dates_str || "Dates not set",
+            places: data.places_summary || "0 places",
+            photo: data.photo_url || "photo-1549483249-f0b359d1e289",
+            status: (data.status as Trip["status"]) || "upcoming",
+            privacy: data.privacy || "Friends",
+            start: data.start_date,
+            collaborators: data.collaborators || [],
+          };
+          saveTrip(mapped);
+          setTrip(mapped);
+        }
+      } catch {
+        // Ignore network / offline error
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchApiTrip();
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-surface p-6 text-navy">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-navy/20 border-t-navy" />
+          <p className="text-xs font-semibold text-navy/60">Loading trip…</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!trip) return (
     <div className="grid min-h-dvh place-items-center bg-surface p-6 text-navy">
-      <EmptyState title="We couldn't find that trip" description="It may have been deleted." action={<Link to="/trips"><Button>Back to trips</Button></Link>} />
+      <EmptyState title="We couldn't find that trip" description="It may have been deleted." action={<Button href="#/trips">Back to trips</Button>} />
     </div>
   );
   return <ToastProvider><Planner key={trip.id} initial={trip} /></ToastProvider>;

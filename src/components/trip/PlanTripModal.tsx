@@ -8,6 +8,7 @@ import {
 import type { DateRange } from "../ui";
 import { destinations, places, saveTrip } from "../../data";
 import type { Place } from "../../data";
+import { tripsApi } from "../../services/api";
 
 type Privacy = "private" | "friends" | "public";
 const privacyOptions: { id: Privacy; label: string; hint: string; icon: ReactNode }[] = [

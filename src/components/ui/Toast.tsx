@@ -8,10 +8,17 @@ type ToastItem = ToastInput & { id: number };
 
 const Ctx = createContext<{ show: (t: ToastInput) => void } | null>(null);
 
+const fallbackToast: { show: (t: ToastInput) => void } = {
+  show: (t: ToastInput) => {
+    if (typeof console !== "undefined") {
+      console.log(`[Toast ${t.tone || "info"}]`, t.title, t.description || "");
+    }
+  },
+};
+
 export function useToast() {
   const c = useContext(Ctx);
-  if (!c) throw new Error("useToast must be used inside <ToastProvider>");
-  return c;
+  return c || fallbackToast;
 }
 
 const dot: Record<Tone, string> = { success: "bg-ocean-500", info: "bg-navy", error: "bg-red-500" };

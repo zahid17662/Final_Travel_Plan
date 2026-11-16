@@ -27,8 +27,9 @@ import { Help, HelpArticle, HelpTopic } from "./pages/site/Help";
 import { Blog, BlogPostPage } from "./pages/site/Blog";
 import { About, Contact, Privacy, Terms } from "./pages/site/Static";
 import { NotFound, ServerError, States } from "./pages/site/Errors";
-import { CookieBanner } from "./components/ui";
+import { CookieBanner, ErrorBoundary, ToastProvider } from "./components/ui";
 import Pricing from "./pages/Pricing";
+import AdminDashboard from "./pages/admin/AdminDashboard";
 
 function ScrollTop() {
   const { pathname } = useLocation();
@@ -39,13 +40,23 @@ function ScrollTop() {
 }
 
 export default function App() {
+  useEffect(() => {
+    const { pathname, search, hash } = window.location;
+    if (pathname && pathname !== "/" && pathname !== "/index.html" && !hash) {
+      window.location.replace(`/#${pathname}${search}`);
+    }
+  }, []);
+
   return (
-    <HashRouter>
-      <AuthProvider>
-        <ScrollTop />
-        <Routes>
+    <ErrorBoundary>
+      <HashRouter>
+        <AuthProvider>
+          <ToastProvider>
+            <ScrollTop />
+            <Routes>
           {/* Public Routes */}
           <Route path="/" element={<Landing />} />
+          <Route path="/landing" element={<Landing />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -83,12 +94,15 @@ export default function App() {
             <Route path="/guide/:id/edit" element={<GuideEditor />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/settings/:section?" element={<Settings />} />
+            <Route path="/admin" element={<AdminDashboard />} />
           </Route>
 
           <Route path="*" element={<NotFound />} />
         </Routes>
         <CookieBanner />
+        </ToastProvider>
       </AuthProvider>
     </HashRouter>
+    </ErrorBoundary>
   );
 }

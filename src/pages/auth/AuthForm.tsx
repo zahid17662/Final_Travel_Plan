@@ -6,6 +6,7 @@ import { Button, EyeIcon, EyeOffIcon, Input, useToast } from "../../components/u
 import { useAuth } from "../../context/AuthContext";
 import AuthLayout from "./AuthLayout";
 import SocialButtons from "./SocialButtons";
+import GoogleAccountChooserModal from "../../components/auth/GoogleAccountChooserModal";
 import {
   loginSchema,
   signupSchema,
@@ -18,9 +19,10 @@ function LoginForm() {
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
-  const { login } = useAuth();
+  const { login, loginAsDemo } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [googleOpen, setGoogleOpen] = useState(false);
 
   const {
     register,
@@ -30,6 +32,20 @@ function LoginForm() {
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "" },
   });
+
+  const handleDemo = async () => {
+    try {
+      await loginAsDemo();
+      toast.show({
+        title: "Welcome back!",
+        description: "Logged in as Mia Laurent (Demo).",
+        tone: "success",
+      });
+      navigate("/home", { replace: true });
+    } catch {
+      // ignore
+    }
+  };
 
   const onSubmit = async (data: LoginFormData) => {
     setServerError(null);
@@ -56,13 +72,39 @@ function LoginForm() {
 
   return (
     <>
+      <GoogleAccountChooserModal
+        open={googleOpen}
+        onClose={() => setGoogleOpen(false)}
+        onSuccess={() => navigate("/home")}
+      />
+
       <h2 className="text-3xl font-extrabold tracking-tight">Log in</h2>
       <p className="mt-2 text-sm text-navy/60">
         Welcome back. Pick up your trips where you left them.
       </p>
 
-      <div className="mt-8">
-        <SocialButtons />
+      {/* 1-Click Quick Demo Button */}
+      <button
+        type="button"
+        onClick={handleDemo}
+        className="mt-6 w-full flex items-center justify-between rounded-xl border border-navy/15 bg-navy/[0.03] p-3 text-left transition hover:border-navy hover:bg-navy/5 active:scale-[0.99]"
+      >
+        <div className="flex items-center gap-3">
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-navy text-sm font-bold text-white shadow-sm">
+            ⚡
+          </span>
+          <div>
+            <div className="text-xs font-bold text-navy">Quick Demo Login</div>
+            <div className="text-[11px] text-navy/60">mia@travelplan.app (Sample Trips)</div>
+          </div>
+        </div>
+        <span className="rounded-full bg-navy px-3 py-1 text-[11px] font-bold text-white">
+          Instant Login →
+        </span>
+      </button>
+
+      <div className="mt-6">
+        <SocialButtons onGoogleClick={() => setGoogleOpen(true)} />
       </div>
 
       <div
@@ -153,9 +195,10 @@ function LoginForm() {
 function SignupForm() {
   const navigate = useNavigate();
   const toast = useToast();
-  const { signup } = useAuth();
+  const { signup, loginAsDemo } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [googleOpen, setGoogleOpen] = useState(false);
 
   const {
     register,
@@ -169,6 +212,20 @@ function SignupForm() {
 
   const passwordValue = watch("password", "");
   const score = passwordScore(passwordValue);
+
+  const handleDemo = async () => {
+    try {
+      await loginAsDemo();
+      toast.show({
+        title: "Welcome back!",
+        description: "Logged in as Mia Laurent (Demo).",
+        tone: "success",
+      });
+      navigate("/home", { replace: true });
+    } catch {
+      // ignore
+    }
+  };
 
   const onSubmit = async (data: SignupFormData) => {
     setServerError(null);
@@ -193,13 +250,39 @@ function SignupForm() {
 
   return (
     <>
+      <GoogleAccountChooserModal
+        open={googleOpen}
+        onClose={() => setGoogleOpen(false)}
+        onSuccess={() => navigate("/home")}
+      />
+
       <h2 className="text-3xl font-extrabold tracking-tight">Create your account</h2>
       <p className="mt-2 text-sm text-navy/60">
         Free to use. Plan solo or with your whole crew.
       </p>
 
-      <div className="mt-8">
-        <SocialButtons />
+      {/* 1-Click Quick Demo Button */}
+      <button
+        type="button"
+        onClick={handleDemo}
+        className="mt-6 w-full flex items-center justify-between rounded-xl border border-navy/15 bg-navy/[0.03] p-3 text-left transition hover:border-navy hover:bg-navy/5 active:scale-[0.99]"
+      >
+        <div className="flex items-center gap-3">
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-navy text-sm font-bold text-white shadow-sm">
+            ⚡
+          </span>
+          <div>
+            <div className="text-xs font-bold text-navy">Quick Demo Login</div>
+            <div className="text-[11px] text-navy/60">mia@travelplan.app (Sample Trips)</div>
+          </div>
+        </div>
+        <span className="rounded-full bg-navy px-3 py-1 text-[11px] font-bold text-white">
+          Instant Login →
+        </span>
+      </button>
+
+      <div className="mt-6">
+        <SocialButtons onGoogleClick={() => setGoogleOpen(true)} />
       </div>
 
       <div
