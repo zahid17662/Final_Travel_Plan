@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { getSavedGoogleAccounts } from "../services/googleAuth";
 
 export interface AuthUser {
   id: string;
@@ -84,16 +85,35 @@ const isJsonResponse = (res: Response) => {
 };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<AuthUser | null>(() => {
+    try {
+      const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [loading, setLoading] = useState(() => {
+    try {
+      return !localStorage.getItem(LOCAL_STORAGE_KEY) && Boolean(localStorage.getItem("tp_auth_token"));
+    } catch {
+      return false;
+    }
+  });
 
   const fetchCurrentUser = async () => {
     try {
       const token = localStorage.getItem("tp_auth_token");
-      const headers: Record<string, string> = { Accept: "application/json" };
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
+      // Only query backend /auth/me if a server JWT token actually exists in storage
+      if (!token) {
+        setLoading(false);
+        return;
       }
+
+      const headers: Record<string, string> = {
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+      };
 
       const res = await fetch("/auth/me", {
         method: "GET",
@@ -111,7 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      // Check stored session
+      // Check stored session if backend is offline or unauthorized
       const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
       if (stored) {
         try {
@@ -119,8 +139,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch {
           setUser(null);
         }
-      } else {
-        setUser(null);
       }
     } finally {
       setLoading(false);
@@ -280,10 +298,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loginWithSocial = async (provider: string): Promise<AuthUser> => {
     const id = provider.toLowerCase();
     if (id === "google") {
-      return loginWithGoogleAccount({
-        name: "Md Zahidul Islam",
-        email: "zahid119589@gmail.com",
-      });
+      const saved = getSavedGoogleAccounts();
+      if (saved.length > 0) {
+        return loginWithGoogleAccount(saved[0]);
+      }
+      throw new Error("No Google account selected. Please choose or enter your Google account.");
     }
 
     const profiles: Record<string, Partial<AuthUser>> = {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button, useToast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
+import { getGoogleClientId, launchOfficialGooglePopup, saveGoogleAccount } from "../../services/googleAuth";
 
 const Google = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -31,7 +32,7 @@ interface SocialButtonsProps {
 }
 
 export default function SocialButtons({ onSelect, onSuccess, onGoogleClick }: SocialButtonsProps) {
-  const { loginWithSocial } = useAuth();
+  const { loginWithSocial, loginWithGoogleAccount } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
   const [loadingProvider, setLoadingProvider] = useState<string | null>(null);
@@ -43,9 +44,34 @@ export default function SocialButtons({ onSelect, onSuccess, onGoogleClick }: So
   ] as const;
 
   const handleOAuth = async (id: string, name: string) => {
-    if (id === "google" && onGoogleClick) {
-      onGoogleClick();
-      return;
+    if (id === "google") {
+      if (onGoogleClick) {
+        onGoogleClick();
+        return;
+      }
+      const cid = getGoogleClientId();
+      if (cid) {
+        setLoadingProvider("google");
+        const launched = launchOfficialGooglePopup(
+          cid,
+          async (profile) => {
+            saveGoogleAccount(profile);
+            await loginWithGoogleAccount(profile);
+            toast.show({
+              title: "Signed in with Google",
+              description: `Welcome, ${profile.name}!`,
+              tone: "success",
+            });
+            if (onSuccess) onSuccess();
+            else navigate("/home", { replace: true });
+          },
+          (err) => {
+            setLoadingProvider(null);
+            toast.show({ title: "Google Sign-in", description: err.message, tone: "error" });
+          }
+        );
+        if (launched) return;
+      }
     }
 
     if (onSelect) {

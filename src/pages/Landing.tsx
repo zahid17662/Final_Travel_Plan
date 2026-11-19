@@ -32,12 +32,8 @@ export default function Landing() {
   const [googleChooserOpen, setGoogleChooserOpen] = useState(false);
 
   const openAuth = (mode: "login" | "signup") => {
-    if (mode === "signup") {
-      setGoogleChooserOpen(true);
-    } else {
-      setAuthMode("login");
-      setAuthOpen(true);
-    }
+    setAuthMode(mode);
+    setAuthOpen(true);
   };
 
   return (

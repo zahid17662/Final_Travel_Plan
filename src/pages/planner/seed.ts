@@ -20,6 +20,22 @@ export const hashPos = (s: string) => {
 const p = (name: string, category: string, x: number, y: number, rating: number, note = "", day?: number, lat?: number, lng?: number): Place => ({ id: uid(), name, category, note, x, y, rating, day, lat, lng });
 
 const presets: Record<string, () => Place[]> = {
+  "cox's bazar": () => [
+    p("Kolatoli Beach", "Beach", 35, 60, 4.8, "World's longest natural sea beach.", 1, 21.4162, 91.9840),
+    p("Himchori Waterfall & National Park", "Nature", 45, 75, 4.6, "Beautiful hills and sea views.", 1, 21.3542, 92.0125),
+    p("Inani Beach", "Beach", 25, 85, 4.9, "Famous coral stone beach.", 2, 21.1856, 92.0503),
+    p("Marine Drive Road", "Road trip", 50, 70, 4.7, "Breathtaking drive along the Bay of Bengal.", 2, 21.3000, 92.0200),
+    p("Radiant Fish World", "Aquarium", 40, 50, 4.4, "Large marine aquarium.", undefined, 21.4350, 91.9750),
+    p("Laboni Beach Night Market", "Food", 38, 55, 4.5, "Fresh seafood & local souvenirs.", undefined, 21.4310, 91.9710),
+  ],
+  "coxs bazar": () => [
+    p("Kolatoli Beach", "Beach", 35, 60, 4.8, "World's longest natural sea beach.", 1, 21.4162, 91.9840),
+    p("Himchori Waterfall & National Park", "Nature", 45, 75, 4.6, "Beautiful hills and sea views.", 1, 21.3542, 92.0125),
+    p("Inani Beach", "Beach", 25, 85, 4.9, "Famous coral stone beach.", 2, 21.1856, 92.0503),
+    p("Marine Drive Road", "Road trip", 50, 70, 4.7, "Breathtaking drive along the Bay of Bengal.", 2, 21.3000, 92.0200),
+    p("Radiant Fish World", "Aquarium", 40, 50, 4.4, "Large marine aquarium.", undefined, 21.4350, 91.9750),
+    p("Laboni Beach Night Market", "Food", 38, 55, 4.5, "Fresh seafood & local souvenirs.", undefined, 21.4310, 91.9710),
+  ],
   paris: () => [
     p("Eiffel Tower", "Landmark", 34, 58, 4.7, "Book summit tickets ahead.", 1, 48.8584, 2.2945),
     p("Louvre Museum", "Museum", 58, 40, 4.8, "Closed on Tuesdays.", 1, 48.8606, 2.3376),

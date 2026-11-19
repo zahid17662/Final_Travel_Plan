@@ -26,7 +26,7 @@ export default function Dropdown({ label, trigger, items, align = "left", classN
         {trigger ?? <>{label}<ChevronDownIcon size={14} /></>}
       </button>
       {open && (
-        <ul role="menu" className={`absolute z-40 mt-2 min-w-48 overflow-hidden rounded-xl border border-navy/10 bg-white py-1.5 text-navy shadow-pop ${align === "right" ? "right-0" : "left-0"}`}>
+        <ul role="menu" className={`absolute z-[2000] mt-2 min-w-48 overflow-hidden rounded-xl border border-navy/10 bg-white py-1.5 text-navy shadow-pop ${align === "right" ? "right-0" : "left-0"}`}>
           {items.map((it) => {
             const cls = `flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm hover:bg-navy/5 ${it.danger ? "text-red-600" : ""}`;
             const done = () => { it.onSelect?.(); setOpen(false); };

@@ -2,9 +2,60 @@ import { defineConfig, type HtmlTagDescriptor, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
+import net from 'node:net'
 
 import siteConfiguration from './.figma/make/site.json' with { type: 'json' }
 
+// Track whether FastAPI backend on port 8000 is active
+let isBackendRunning = false
+let lastBackendCheck = 0
+
+function isBackendAlive(): Promise<boolean> {
+  const now = Date.now()
+  if (now - lastBackendCheck < 3000) {
+    return Promise.resolve(isBackendRunning)
+  }
+  return new Promise((resolve) => {
+    const socket = net.createConnection({ host: '127.0.0.1', port: 8000 })
+    socket.setTimeout(250)
+    socket.once('connect', () => {
+      isBackendRunning = true
+      lastBackendCheck = Date.now()
+      socket.destroy()
+      resolve(true)
+    })
+    socket.once('timeout', () => {
+      isBackendRunning = false
+      lastBackendCheck = Date.now()
+      socket.destroy()
+      resolve(false)
+    })
+    socket.once('error', () => {
+      isBackendRunning = false
+      lastBackendCheck = Date.now()
+      resolve(false)
+    })
+  })
+}
+
+const handleProxyBypass = async (req: any, res: any) => {
+  const alive = await isBackendAlive()
+  if (!alive) {
+    // When FastAPI backend is not running on port 8000,
+    // respond with a clean fallback so Vite does not log proxy ECONNREFUSED errors,
+    // and the client-side app smoothly uses localStorage authentication.
+    const url = req.url || ''
+    res.statusCode = url.includes('/me') ? 401 : 503
+    res.setHeader('Content-Type', 'application/json')
+    res.end(
+      JSON.stringify({
+        detail: 'Backend server not running on port 8000. Running in client-side mode.',
+        offline: true,
+      })
+    )
+    return url
+  }
+}
 
 // Vite config — https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
@@ -51,11 +102,29 @@ react(),
           target: 'http://127.0.0.1:8000',
           changeOrigin: true,
           secure: false,
+          bypass: handleProxyBypass,
+          configure: (proxy) => {
+            proxy.on('error', (err, _req, res) => {
+              if (res && 'writeHead' in res && !res.headersSent) {
+                res.writeHead(503, { 'Content-Type': 'application/json' })
+                res.end(JSON.stringify({ detail: 'Backend offline', code: 'ECONNREFUSED' }))
+              }
+            })
+          },
         },
         '/api': {
           target: 'http://127.0.0.1:8000',
           changeOrigin: true,
           secure: false,
+          bypass: handleProxyBypass,
+          configure: (proxy) => {
+            proxy.on('error', (err, _req, res) => {
+              if (res && 'writeHead' in res && !res.headersSent) {
+                res.writeHead(503, { 'Content-Type': 'application/json' })
+                res.end(JSON.stringify({ detail: 'Backend offline', code: 'ECONNREFUSED' }))
+              }
+            })
+          },
         },
       },
       watch: {

@@ -19,7 +19,7 @@ export default function Modal({ open, onClose, title, children, footer, size = "
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-4">
+    <div className="fixed inset-0 z-[9999] grid place-items-center p-4">
       <div className="tp-fade absolute inset-0 bg-navy-900/70 backdrop-blur-sm" onClick={onClose} />
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
         className={`tp-pop relative flex max-h-[calc(100dvh-2rem)] w-full flex-col rounded-2xl bg-white p-5 text-navy shadow-pop outline-none sm:p-7 ${size === "lg" ? "max-w-2xl" : "max-w-lg"}`}>

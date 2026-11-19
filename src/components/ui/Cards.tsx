@@ -66,14 +66,19 @@ export function TripCard({ image, title, dates, places, owner = "M", destination
   }
   if (rich) {
     return (
-      <article className="group rounded-2xl bg-white shadow-card transition hover:shadow-pop">
+      <article className="group relative rounded-2xl bg-white shadow-card transition hover:shadow-pop hover:-translate-y-0.5 flex flex-col overflow-hidden">
         <div className="relative">
-          <Media src={image} alt={title} className="rounded-t-2xl"><span /></Media>
+          <a href={href} aria-label={title} className="block cursor-pointer">
+            <Media src={image} alt={title} className="rounded-t-2xl"><span /></Media>
+          </a>
           <Overlay onShare={onShare} menu={menu} />
         </div>
-        <div className="p-4">
+        <div className="p-4 flex-1">
           <div className="flex items-start justify-between gap-3">
-            <a href={href} className="min-w-0 flex-1"><h3 className="truncate text-base font-semibold">{title}</h3>{meta}</a>
+            <a href={href} className="min-w-0 flex-1 block hover:underline cursor-pointer">
+              <h3 className="truncate text-base font-semibold">{title}</h3>
+              {meta}
+            </a>
             {collaborators && <span className="mt-0.5 shrink-0"><AvatarGroup names={collaborators} /></span>}
           </div>
         </div>
@@ -82,7 +87,12 @@ export function TripCard({ image, title, dates, places, owner = "M", destination
   }
   return (
     <article className={shell}>
-      <Media src={image} alt={title}><Overlay onShare={onShare} onMore={onMore} /></Media>
+      <div className="relative">
+        <a href={href} aria-label={title} className="block cursor-pointer">
+          <Media src={image} alt={title} />
+        </a>
+        <Overlay onShare={onShare} onMore={onMore} />
+      </div>
       <a href={href} className="block p-4"><h3 className="text-base font-semibold">{title}</h3>{meta}</a>
     </article>
   );

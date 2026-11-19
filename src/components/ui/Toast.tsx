@@ -35,7 +35,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={{ show }}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed bottom-5 right-5 z-[60] flex w-[min(24rem,calc(100vw-2.5rem))] flex-col gap-3">
+      <div aria-live="polite" className="pointer-events-none fixed bottom-5 right-5 z-[10000] flex w-[min(24rem,calc(100vw-2.5rem))] flex-col gap-3">
         {items.map((t) => (
           <div key={t.id} role="status" className="pointer-events-auto flex items-start gap-3 rounded-2xl bg-navy p-4 text-white shadow-pop">
             <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full ${dot[t.tone ?? "info"]}`}>

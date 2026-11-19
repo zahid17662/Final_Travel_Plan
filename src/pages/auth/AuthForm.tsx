@@ -83,26 +83,6 @@ function LoginForm() {
         Welcome back. Pick up your trips where you left them.
       </p>
 
-      {/* 1-Click Quick Demo Button */}
-      <button
-        type="button"
-        onClick={handleDemo}
-        className="mt-6 w-full flex items-center justify-between rounded-xl border border-navy/15 bg-navy/[0.03] p-3 text-left transition hover:border-navy hover:bg-navy/5 active:scale-[0.99]"
-      >
-        <div className="flex items-center gap-3">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-navy text-sm font-bold text-white shadow-sm">
-            ⚡
-          </span>
-          <div>
-            <div className="text-xs font-bold text-navy">Quick Demo Login</div>
-            <div className="text-[11px] text-navy/60">mia@travelplan.app (Sample Trips)</div>
-          </div>
-        </div>
-        <span className="rounded-full bg-navy px-3 py-1 text-[11px] font-bold text-white">
-          Instant Login →
-        </span>
-      </button>
-
       <div className="mt-6">
         <SocialButtons onGoogleClick={() => setGoogleOpen(true)} />
       </div>
@@ -188,6 +168,16 @@ function LoginForm() {
           Sign up
         </Link>
       </p>
+
+      <div className="mt-5 pt-3 border-t border-navy/5 text-center">
+        <button
+          type="button"
+          onClick={handleDemo}
+          className="text-xs text-navy/50 hover:text-navy underline cursor-pointer"
+        >
+          ⚡ Need a test run? Continue as Demo User (Mia Laurent)
+        </button>
+      </div>
     </>
   );
 }
@@ -260,26 +250,6 @@ function SignupForm() {
       <p className="mt-2 text-sm text-navy/60">
         Free to use. Plan solo or with your whole crew.
       </p>
-
-      {/* 1-Click Quick Demo Button */}
-      <button
-        type="button"
-        onClick={handleDemo}
-        className="mt-6 w-full flex items-center justify-between rounded-xl border border-navy/15 bg-navy/[0.03] p-3 text-left transition hover:border-navy hover:bg-navy/5 active:scale-[0.99]"
-      >
-        <div className="flex items-center gap-3">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-navy text-sm font-bold text-white shadow-sm">
-            ⚡
-          </span>
-          <div>
-            <div className="text-xs font-bold text-navy">Quick Demo Login</div>
-            <div className="text-[11px] text-navy/60">mia@travelplan.app (Sample Trips)</div>
-          </div>
-        </div>
-        <span className="rounded-full bg-navy px-3 py-1 text-[11px] font-bold text-white">
-          Instant Login →
-        </span>
-      </button>
 
       <div className="mt-6">
         <SocialButtons onGoogleClick={() => setGoogleOpen(true)} />
@@ -401,6 +371,16 @@ function SignupForm() {
           Log in
         </Link>
       </p>
+
+      <div className="mt-5 pt-3 border-t border-navy/5 text-center">
+        <button
+          type="button"
+          onClick={handleDemo}
+          className="text-xs text-navy/50 hover:text-navy underline cursor-pointer"
+        >
+          ⚡ Need a test run? Continue as Demo User (Mia Laurent)
+        </button>
+      </div>
     </>
   );
 }

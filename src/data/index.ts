@@ -9,6 +9,7 @@ export type Plan = { id: string; name: string; price: string; period: string; fe
 export const currentUser = { name: "Mia Laurent", handle: "@mia", email: "mia@travelplan.app", countries: 0, cities: 0, bio: "Travel Newcomer" };
 
 export const trips: Trip[] = [
+  { id: "coxs-bazar", title: "Trip to Cox's Bazar", dates: "Nov 4 – 11", start: "2026-11-04", places: "6 places", destination: "Cox's Bazar, Bangladesh", photo: "photo-1507525428034-b723cf961d3e", status: "upcoming", collaborators: ["Tareq", "Mia"] },
   { id: "london-oct", title: "Trip to London", dates: "Nov 2 – 7", start: "2026-11-02", places: "4 places", destination: "London, United Kingdom", photo: "photo-1549483249-f0b359d1e289", status: "upcoming", collaborators: ["Mia", "Jon", "Ana", "Theo"] },
   { id: "kyoto-spring", title: "Kyoto in spring", dates: "Mar 28 – Apr 4", start: "2027-03-28", places: "9 places", destination: "Kyoto, Japan", photo: "photo-1493976040374-85c8e12f0c0e", status: "upcoming", collaborators: ["Mia", "Aiko"] },
   { id: "paris-sep", title: "Trip to Paris", dates: "Sep 26 – 30", start: "2026-09-26", places: "13 places", destination: "Paris, France", photo: "photo-1585944285854-d06c019aaca3", status: "past", collaborators: ["Mia", "Jon"] },
@@ -98,7 +99,35 @@ export const places: Place[] = [
 
 const ALL_KEY = "tp_trips_all";
 export const loadTrips = (): Trip[] => {
-  try { const raw = localStorage.getItem(ALL_KEY); return raw ? (JSON.parse(raw) as Trip[]) : trips; } catch { return trips; }
+  try {
+    const raw = localStorage.getItem(ALL_KEY);
+    if (!raw) {
+      persistTrips(trips);
+      return trips;
+    }
+    const parsed = JSON.parse(raw) as Trip[];
+    // Ensure all default seeded trips are present
+    const existingIds = new Set(parsed.map((t) => t.id));
+    let hasNew = false;
+    const combined = [...parsed];
+    for (const defaultTrip of trips) {
+      if (!existingIds.has(defaultTrip.id)) {
+        combined.push(defaultTrip);
+        hasNew = true;
+      }
+    }
+    if (hasNew) {
+      persistTrips(combined);
+    }
+    return combined;
+  } catch {
+    return trips;
+  }
 };
 export const persistTrips = (list: Trip[]) => { try { localStorage.setItem(ALL_KEY, JSON.stringify(list)); } catch { /* storage unavailable */ } };
-export const saveTrip = (t: Trip) => persistTrips([t, ...loadTrips()]);
+export const saveTrip = (t: Trip) => {
+  const current = loadTrips();
+  const exists = current.some((x) => x.id === t.id);
+  const updated = exists ? current.map((x) => (x.id === t.id ? t : x)) : [t, ...current];
+  persistTrips(updated);
+};

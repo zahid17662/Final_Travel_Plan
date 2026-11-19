@@ -151,27 +151,6 @@ export default function AuthModal({
           </button>
         </div>
 
-        {/* 1-Click Quick Demo Button */}
-        <button
-          type="button"
-          onClick={handleDemoLogin}
-          disabled={submitting}
-          className="w-full flex items-center justify-between rounded-xl border border-navy/15 bg-navy/[0.02] p-3 text-left transition hover:border-navy hover:bg-navy/5 active:scale-[0.99]"
-        >
-          <div className="flex items-center gap-3">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-navy text-sm font-bold text-white shadow-sm">
-              ⚡
-            </span>
-            <div>
-              <div className="text-xs font-bold text-navy">Quick Demo Login</div>
-              <div className="text-[11px] text-navy/60">One-click test as Mia Laurent (Sample Trips)</div>
-            </div>
-          </div>
-          <span className="rounded-full bg-navy px-3 py-1 text-[11px] font-bold text-white">
-            Instant Login →
-          </span>
-        </button>
-
         {/* Social Authentication */}
         <div>
           <SocialButtons
@@ -293,6 +272,18 @@ export default function AuthModal({
               </button>
             </p>
           )}
+        </div>
+
+        {/* Subtle quick test option */}
+        <div className="pt-2 text-center border-t border-navy/5">
+          <button
+            type="button"
+            onClick={handleDemoLogin}
+            disabled={submitting}
+            className="text-[11px] font-medium text-navy/50 hover:text-navy underline cursor-pointer"
+          >
+            ⚡ Need a test run? Continue as Demo User (Mia Laurent)
+          </button>
         </div>
       </div>
     </Modal>

@@ -22,6 +22,13 @@ export const CITY_COORDINATES: Record<string, LatLng> = {
   positano: [40.6281, 14.4850],
   "new york": [40.7128, -74.0060],
   "new-york": [40.7128, -74.0060],
+  "cox's bazar": [21.4272, 92.0058],
+  "coxs bazar": [21.4272, 92.0058],
+  "cox bazar": [21.4272, 92.0058],
+  "dhaka": [23.8103, 90.4125],
+  "chittagong": [22.3569, 91.7832],
+  "sylhet": [24.8949, 91.8687],
+  "bangladesh": [23.6850, 90.3563],
   bali: [-8.4095, 115.1889],
   berlin: [52.5200, 13.4050],
   toronto: [43.6532, -79.3832],
@@ -91,6 +98,15 @@ export const COUNTRY_COORDINATES: Record<string, LatLng> = {
 };
 
 export const LANDMARK_COORDINATES: Record<string, LatLng> = {
+  // Cox's Bazar & Bangladesh
+  "cox's bazar beach": [21.4272, 91.9700],
+  "kolatoli beach": [21.4162, 91.9840],
+  "inani beach": [21.1856, 92.0503],
+  "himchori": [21.3542, 92.0125],
+  "sea beach": [21.4272, 91.9700],
+  "sugandha beach": [21.4210, 91.9780],
+  "laboni beach": [21.4310, 91.9710],
+
   // Paris
   "eiffel tower": [48.8584, 2.2945],
   "louvre museum": [48.8606, 2.3376],
