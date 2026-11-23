@@ -5,6 +5,7 @@ import {
   unsplash, useToast,
 } from "../components/ui";
 import { currentUser, loadTrips, persistTrips, saveTrip, trips as defaultTrips } from "../data";
+import { useAuth } from "../context/AuthContext";
 import { loadShare, saveShare } from "./planner/collab";
 import type { Share } from "./planner/collab";
 import { CommentsProvider } from "./planner/comments";
@@ -47,6 +48,8 @@ const tabItems = ["Overview", "Itinerary", "Reservations", "Budget", "Notes", "C
 function Planner({ initial }: { initial: Trip }) {
   const navigate = useNavigate();
   const { show } = useToast();
+  const { user } = useAuth();
+  const userId = user?.id;
   const [trip, setTrip] = useState(initial);
   const key = `tp_plan_${trip.id}`;
   const { doc, set, undo, redo, canUndo, canRedo } = useHistory<Doc>(() => {
@@ -56,8 +59,8 @@ function Planner({ initial }: { initial: Trip }) {
   useEffect(() => { try { localStorage.setItem(key, JSON.stringify(doc)); } catch { /* ignore */ } }, [doc, key]);
 
   const updateTrip = useCallback((patch: Partial<Trip>) => {
-    setTrip((t) => { const n = { ...t, ...patch }; persistTrips(loadTrips().map((x) => (x.id === n.id ? n : x))); return n; });
-  }, []);
+    setTrip((t) => { const n = { ...t, ...patch }; persistTrips(loadTrips(userId).map((x) => (x.id === n.id ? n : x)), userId); return n; });
+  }, [userId]);
 
   const [tab, setTab] = useState("overview");
   const [mobile, setMobile] = useState<"list" | "map">("list");
@@ -98,15 +101,15 @@ function Planner({ initial }: { initial: Trip }) {
     if (!shareMounted.current) { shareMounted.current = true; return; }
     const collaborators = share.members.filter((m) => m.role !== "owner").map((m) => m.name);
     const privacy = share.public ? "Public" : share.link ? "Friends" : "Private";
-    setTrip((t) => { const n = { ...t, collaborators, privacy }; persistTrips(loadTrips().map((x) => (x.id === n.id ? n : x))); return n; });
-  }, [share, trip.id]);
+    setTrip((t) => { const n = { ...t, collaborators, privacy }; persistTrips(loadTrips(userId).map((x) => (x.id === n.id ? n : x)), userId); return n; });
+  }, [share, trip.id, userId]);
   const travelers = share.members.map((m) => m.name);
   const others = share.members.filter((m) => m.role !== "owner");
   const { online, editing } = useSimulatedPresence(others, doc.places);
 
   const { connected: wsConnected } = useLiveCollab({
     tripId: trip.id,
-    userName: currentUser.name,
+    userName: user?.name || currentUser.name,
     onEvent: (event) => {
       if (event.type === "place_added" && event.place) {
         show({ title: "Live Sync", description: `${event.actor || "Collaborator"} added ${event.place.name}`, tone: "info" });
@@ -195,10 +198,10 @@ function Planner({ initial }: { initial: Trip }) {
     <div className="flex h-dvh flex-col bg-surface text-navy antialiased">
       {/* 1. Wanderlog Modals */}
       <AiAssistantModal open={aiModalOpen} onClose={() => setAiModalOpen(false)} destination={trip.destination} onAddPlaces={addMultiplePlaces} />
-      <AttractionsModal open={attractionsModalOpen} onClose={() => setAttractionsModalOpen(false)} destination={trip.destination} existingPlaces={doc.places} onAddPlace={(p) => set((d) => ({ ...d, places: [...d.places, p] }))} />
-      <RestaurantsModal open={restaurantsModalOpen} onClose={() => setRestaurantsModalOpen(false)} destination={trip.destination} existingPlaces={doc.places} onAddPlace={(p) => set((d) => ({ ...d, places: [...d.places, p] }))} />
-      <HotelsSearchModal open={hotelsModalOpen} onClose={() => setHotelsModalOpen(false)} destination={trip.destination} existingPlaces={doc.places} onAddPlace={(p) => set((d) => ({ ...d, places: [...d.places, p] }))} />
-      <BrowseAllModal open={browseAllModalOpen} onClose={() => setBrowseAllModalOpen(false)} destination={trip.destination} existingPlaces={doc.places} onAddPlace={(p) => set((d) => ({ ...d, places: [...d.places, p] }))} />
+      <AttractionsModal open={attractionsModalOpen} onClose={() => setAttractionsModalOpen(false)} destination={trip.destination} title={trip.title} existingPlaces={doc.places} onAddPlace={(p) => set((d) => ({ ...d, places: [...d.places, p] }))} />
+      <RestaurantsModal open={restaurantsModalOpen} onClose={() => setRestaurantsModalOpen(false)} destination={trip.destination} title={trip.title} existingPlaces={doc.places} onAddPlace={(p) => set((d) => ({ ...d, places: [...d.places, p] }))} />
+      <HotelsSearchModal open={hotelsModalOpen} onClose={() => setHotelsModalOpen(false)} destination={trip.destination} title={trip.title} existingPlaces={doc.places} onAddPlace={(p) => set((d) => ({ ...d, places: [...d.places, p] }))} />
+      <BrowseAllModal open={browseAllModalOpen} onClose={() => setBrowseAllModalOpen(false)} destination={trip.destination} title={trip.title} existingPlaces={doc.places} onAddPlace={(p) => set((d) => ({ ...d, places: [...d.places, p] }))} />
       <GetAppModal open={getAppModalOpen} onClose={() => setGetAppModalOpen(false)} />
       <SupportModal open={supportModalOpen} onClose={() => setSupportModalOpen(false)} />
       <ManageHotelsModal open={manageHotelsOpen} onClose={() => setManageHotelsOpen(false)} />
@@ -548,7 +551,7 @@ function Planner({ initial }: { initial: Trip }) {
 
             {/* Horizontal Scrollable Carousel */}
             {(() => {
-              const destData = getDestinationData(trip.destination);
+              const destData = getDestinationData(trip.destination, trip.title);
               const destCity = destData.cityName;
               const attractionImg = destData.attractions[0]?.photo || "photo-1507525428034-b723cf961d3e";
               const restaurantImg = destData.restaurants[0]?.photo || "photo-1555396273-367ea4eb4db5";
@@ -714,7 +717,7 @@ function Planner({ initial }: { initial: Trip }) {
           <Toggle checked={comments} onChange={setComments} label="Allow comments" description="Travelers can comment on places." />
           <Toggle checked={notify} onChange={setNotify} label="Email me about changes" />
           <div className="pt-2 border-t border-navy/10">
-            <Button variant="danger" size="sm" onClick={() => { setModal(null); handleDeleteTrip(); }}>
+            <Button variant="secondary" className="!bg-red-50 !text-red-700 !border-red-200 hover:!bg-red-100" size="sm" onClick={() => { setModal(null); handleDeleteTrip(); }}>
               Move trip to trash
             </Button>
           </div>
@@ -778,54 +781,120 @@ function Planner({ initial }: { initial: Trip }) {
 
 export default function TripPlanner() {
   const { id } = useParams();
+  const { user } = useAuth();
+  const userId = user?.id;
+
   const [trip, setTrip] = useState<Trip | null>(() => {
     if (!id) return null;
-    const all = loadTrips();
-    return all.find((t) => t.id === id) ?? defaultTrips.find((t) => t.id === id) ?? null;
+    const all = loadTrips(userId);
+    return all.find((t) => t.id === id) ?? null;
   });
   const [loading, setLoading] = useState(!trip);
 
   useEffect(() => {
     if (!id) return;
-    const all = loadTrips();
-    const local = all.find((t) => t.id === id) ?? defaultTrips.find((t) => t.id === id);
+    const all = loadTrips(userId);
+    const local = all.find((t) => t.id === id);
     if (local) {
       setTrip(local);
       setLoading(false);
-      recordHistory({
-        tripId: local.id,
-        title: local.title,
-        destination: local.destination,
-        action: "Viewed trip & itinerary",
-      });
+      recordHistory(
+        {
+          tripId: local.id,
+          title: local.title,
+          destination: local.destination,
+          action: "Viewed trip & itinerary",
+        },
+        userId
+      );
       return;
     }
 
     // Dynamic fallback so clicking ANY trip ID ALWAYS loads properly and never shows a blank/missing screen
-    const isCox = id.toLowerCase().includes("cox");
-    const fallbackTitle = isCox ? "Trip to Cox's Bazar" : `Trip to ${id.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}`;
-    const fallbackDest = isCox ? "Cox's Bazar, Bangladesh" : "Cox's Bazar, Bangladesh";
+    const lowId = id.toLowerCase();
+    const isCox = lowId.includes("cox");
+    const isRome = lowId.includes("rome") || lowId.includes("roma");
+    const isParis = lowId.includes("paris");
+    const isLondon = lowId.includes("london");
+    const isKyoto = lowId.includes("kyoto");
+    const isTokyo = lowId.includes("tokyo");
+    const isNy = lowId.includes("new-york") || lowId.includes("nyc");
+
+    const cleanTitle = id.replace(/^(trip-?)+/i, "").replace(/[-_]/g, " ").trim();
+    const displayCity = isCox
+      ? "Cox's Bazar"
+      : isRome
+      ? "Rome"
+      : isParis
+      ? "Paris"
+      : isLondon
+      ? "London"
+      : isKyoto
+      ? "Kyoto"
+      : isTokyo
+      ? "Tokyo"
+      : isNy
+      ? "New York"
+      : cleanTitle ? cleanTitle.replace(/\b\w/g, (c) => c.toUpperCase()) : "Rome";
+
+    const fallbackTitle = `Trip to ${displayCity}`;
+    const fallbackDest = isCox
+      ? "Cox's Bazar, Bangladesh"
+      : isRome
+      ? "Rome, Italy"
+      : isParis
+      ? "Paris, France"
+      : isLondon
+      ? "London, United Kingdom"
+      : isKyoto
+      ? "Kyoto, Japan"
+      : isTokyo
+      ? "Tokyo, Japan"
+      : isNy
+      ? "New York, USA"
+      : `${displayCity}`;
+
+    const fallbackPhoto = isRome
+      ? "photo-1552832230-c0197dd311b5"
+      : isParis
+      ? "photo-1502602898657-3e91760cbb34"
+      : isLondon
+      ? "photo-1513635269975-59663e0ac1ad"
+      : isKyoto
+      ? "photo-1493976040374-85c8e12f0c0e"
+      : isTokyo
+      ? "photo-1503899036084-c55cdd92da26"
+      : isNy
+      ? "photo-1496442226666-8d4d0e62e6e9"
+      : isCox
+      ? "photo-1507525428034-b723cf961d3e"
+      : "photo-1469854523086-cc02fe5d8800";
+
     const newTrip: Trip = {
       id,
+      userId,
       title: fallbackTitle,
       destination: fallbackDest,
       dates: "Nov 4 – 11",
       start: "2026-11-04",
       places: "6 places",
-      photo: "photo-1507525428034-b723cf961d3e",
+      photo: fallbackPhoto,
       status: "upcoming",
-      collaborators: ["Tareq", "Mia"],
+      collaborators: [user?.name || "Traveler"],
     };
-    saveTrip(newTrip);
+    saveTrip(newTrip, userId);
     setTrip(newTrip);
     setLoading(false);
-    recordHistory({
-      tripId: newTrip.id,
-      title: newTrip.title,
-      destination: newTrip.destination,
-      action: "Viewed trip & itinerary",
-    });
-  }, [id]);
+    recordHistory(
+      {
+        tripId: newTrip.id,
+        title: newTrip.title,
+        destination: newTrip.destination,
+        action: "Viewed trip & itinerary",
+      },
+      userId
+    );
+  }, [id, userId]);
 
   if (loading) {
     return (

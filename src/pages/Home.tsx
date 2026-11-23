@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import L from "leaflet";
 import Hero from "../components/Hero";
 import PlanTripModal from "../components/trip/PlanTripModal";
+import { useAuth } from "../context/AuthContext";
 import GoogleLeafletMap, { type MapMarker } from "../components/map/GoogleLeafletMap";
 import {
   visitedCountries,
@@ -390,48 +391,50 @@ function AddVisitedModal({
 }
 
 function TravelTrackerBanner() {
-  const [visited, setVisited] = useState<string[]>(() => visitedCountries());
-  const [cities, setCities] = useState<string[]>(() => visitedCities());
+  const { user } = useAuth();
+  const userId = user?.id;
+  const [visited, setVisited] = useState<string[]>(() => visitedCountries(userId));
+  const [cities, setCities] = useState<string[]>(() => visitedCities(userId));
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const mapRef = useRef<L.Map | null>(null);
 
   useEffect(() => {
-    setVisited(visitedCountries());
-    setCities(visitedCities());
-  }, []);
+    setVisited(visitedCountries(userId));
+    setCities(visitedCities(userId));
+  }, [userId]);
 
   const handleToggleCountry = (country: string) => {
-    const next = toggleVisited(country);
+    const next = toggleVisited(country, userId);
     setVisited([...next]);
   };
 
   const handleToggleCity = (cityName: string, countryName?: string) => {
-    const nextCities = toggleVisitedCity(cityName);
+    const nextCities = toggleVisitedCity(cityName, userId);
     setCities([...nextCities]);
 
     const resolvedCountry = countryName || CITY_TO_COUNTRY[cityName];
     if (resolvedCountry && nextCities.includes(cityName) && !visited.includes(resolvedCountry)) {
-      const nextCountries = toggleVisited(resolvedCountry);
+      const nextCountries = toggleVisited(resolvedCountry, userId);
       setVisited([...nextCountries]);
     }
   };
 
   const handleSyncTrips = () => {
-    const pastTrips = loadTrips().filter((t) => t.status === "past");
+    const pastTrips = loadTrips(userId).filter((t) => t.status === "past");
     pastTrips.forEach((t) => {
       const dest = t.destination || "";
       const city = dest.split(",")[0]?.trim();
       const country = dest.split(",").pop()?.trim();
       if (city && !cities.includes(city)) {
-        toggleVisitedCity(city);
+        toggleVisitedCity(city, userId);
       }
       if (country && !visited.includes(country)) {
-        toggleVisited(country);
+        toggleVisited(country, userId);
       }
     });
-    setVisited(visitedCountries());
-    setCities(visitedCities());
+    setVisited(visitedCountries(userId));
+    setCities(visitedCities(userId));
   };
 
   const markers = useMemo<MapMarker[]>(() => {
@@ -644,7 +647,11 @@ function TravelTrackerBanner() {
 }
 
 export default function Home() {
+  const { user } = useAuth();
+  const userId = user?.id;
   const [planOpen, setPlanOpen] = useState(false);
+  const myTrips = useMemo(() => loadTrips(userId), [userId]);
+
   return (
     <div className="bg-white">
       <PlanTripModal open={planOpen} onClose={() => setPlanOpen(false)} />
@@ -653,24 +660,22 @@ export default function Home() {
       <section className="mx-auto max-w-6xl px-6 pt-16">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="text-3xl font-extrabold tracking-tight md:text-4xl">Recently viewed and upcoming</h2>
-          <button type="button" onClick={() => setPlanOpen(true)} className="rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition">+ Plan new trip</button>
+          <button type="button" onClick={() => setPlanOpen(true)} className="rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition cursor-pointer">+ Plan new trip</button>
         </div>
         <div className="mt-8 flex items-center justify-between text-sm font-semibold">
-          <span>Recently viewed ▾</span><a href="#/home">See all</a>
+          <span>Recently viewed ▾</span><a href="#/trips">See all</a>
         </div>
         <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {[...trips, { title: guide.title, photo: guide.photo, guide: true }].map((t, i) => (
+          {(myTrips.length > 0 ? myTrips.slice(0, 4) : trips).map((t: any, i: number) => (
             <article key={i} className="group">
-              <div className="relative aspect-[3/2] overflow-hidden rounded-xl bg-navy/5">
-                <img src={img(t.photo)} alt={t.title} className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
-                <div className="absolute right-3 top-3 flex items-center gap-2"><ShareChip /><Dots /></div>
-              </div>
-              <h3 className="mt-3 text-base">{t.title}</h3>
-              {"guide" in t ? (
-                <p className="mt-2 flex items-center gap-4 text-sm text-navy/60"><span className="flex items-center gap-1"><Heart />0</span><span className="flex items-center gap-1"><Eye />0</span></p>
-              ) : (
+              <a href={t.id ? `#/trip/${t.id}` : "#/trips"} className="block">
+                <div className="relative aspect-[3/2] overflow-hidden rounded-xl bg-navy/5">
+                  <img src={img(t.photo)} alt={t.title} className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+                  <div className="absolute right-3 top-3 flex items-center gap-2"><ShareChip /><Dots /></div>
+                </div>
+                <h3 className="mt-3 text-base font-bold text-navy group-hover:underline">{t.title}</h3>
                 <p className="mt-2 flex items-center gap-2 text-sm text-navy/60"><Avatar />• {t.dates} • {t.places}</p>
-              )}
+              </a>
             </article>
           ))}
         </div>
@@ -713,16 +718,32 @@ export default function Home() {
       <section className="mx-auto grid max-w-6xl gap-5 px-6 md:grid-cols-2">
         <div className="rounded-2xl bg-navy/[0.04] p-7">
           <div className="flex items-center justify-between"><h2 className="text-2xl font-extrabold">Your trips</h2><PlanBtn onClick={() => setPlanOpen(true)}>Plan new trip</PlanBtn></div>
-          <ul className="mt-6">
-            {trips.slice(0, 2).map((t, i) => (
-              <li key={i} className={`flex items-center gap-4 py-4 ${i ? "border-t border-navy/10" : ""}`}>
-                <img src={img(t.photo, 200)} alt="" className="h-20 w-20 rounded-lg object-cover" />
-                <div className="flex-1"><div>{t.title}</div><p className="mt-2 flex items-center gap-2 text-sm text-navy/60"><Avatar />• {t.dates} • {t.places}</p></div>
-                <span className="text-navy/50">↪ &nbsp;•••</span>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-2 text-right text-sm font-bold"><a href="#/home">See all</a></div>
+          {myTrips.length ? (
+            <ul className="mt-6">
+              {myTrips.slice(0, 3).map((t) => (
+                <li key={t.id} className="flex items-center gap-4 py-4 border-t border-navy/10 first:border-t-0">
+                  <a href={`#/trip/${t.id}`} className="block h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-navy/10">
+                    <img src={img(t.photo, 200)} alt="" className="h-full w-full object-cover" />
+                  </a>
+                  <div className="flex-1 min-w-0">
+                    <a href={`#/trip/${t.id}`} className="font-bold text-navy hover:underline truncate block">
+                      {t.title}
+                    </a>
+                    <p className="mt-1 flex items-center gap-2 text-xs text-navy/60">
+                      <span>• {t.dates}</span>
+                      <span>• {t.places}</span>
+                    </p>
+                  </div>
+                  <Button size="sm" variant="secondary" href={`#/trip/${t.id}`}>Open</Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-6 text-sm text-navy/60">
+              You haven't planned any trips yet. Click &ldquo;Plan new trip&rdquo; to start your first adventure!
+            </p>
+          )}
+          <div className="mt-4 text-right text-sm font-bold"><a href="#/trips" className="hover:underline text-navy">See all trips →</a></div>
         </div>
         <div className="rounded-2xl bg-navy/[0.04] p-7">
           <div className="flex items-center justify-between"><h2 className="text-2xl font-extrabold">Your guides</h2><PlanBtn>Create new guide</PlanBtn></div>

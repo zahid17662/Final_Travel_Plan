@@ -8,6 +8,7 @@ import {
 import type { DateRange } from "../ui";
 import { destinations, places, saveTrip } from "../../data";
 import type { Place } from "../../data";
+import { useAuth } from "../../context/AuthContext";
 import { tripsApi } from "../../services/api";
 
 type Privacy = "private" | "friends" | "public";
@@ -145,6 +146,7 @@ function DestinationSearch({ selected, onAdd, error }: { selected: Place[]; onAd
 
 function Inner({ onClose, initial }: { onClose: () => void; initial?: Place }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [mode, setMode] = useState<"manual" | "ai">("manual");
   const [dests, setDests] = useState<Place[]>(initial ? [initial] : []);
   const [range, setRange] = useState<DateRange>({});
@@ -178,13 +180,23 @@ function Inner({ onClose, initial }: { onClose: () => void; initial?: Place }) {
     if (errorCount) return;
     const first = destinations.find((d) => d.name === dests[0].name || d.country === dests[0].sub);
     const id = `trip-${Date.now()}`;
-    saveTrip({
-      id, title: `Trip to ${dests[0].name}${dests.length > 1 ? ` + ${dests.length - 1} more` : ""}`,
-      dates: noDates ? "Dates not set" : formatRange(range), places: mode === "ai" ? "AI draft" : "0 places",
-      destination: dests.map((d) => d.name).join(", "), photo: first?.photo ?? "photo-1507525428034-b723cf961d3e",
-      status: noDates ? "draft" : "upcoming", privacy,
-      start: noDates ? undefined : range.start?.toISOString().slice(0, 10), collaborators: ["Mia", ...emails],
-    });
+    const authorName = user?.name || "Me";
+    saveTrip(
+      {
+        id,
+        userId: user?.id,
+        title: `Trip to ${dests[0].name}${dests.length > 1 ? ` + ${dests.length - 1} more` : ""}`,
+        dates: noDates ? "Dates not set" : formatRange(range),
+        places: mode === "ai" ? "AI draft" : "0 places",
+        destination: dests.map((d) => d.name).join(", "),
+        photo: first?.photo ?? "photo-1507525428034-b723cf961d3e",
+        status: noDates ? "draft" : "upcoming",
+        privacy,
+        start: noDates ? undefined : range.start?.toISOString().slice(0, 10),
+        collaborators: [authorName, ...emails],
+      },
+      user?.id
+    );
     onClose();
     navigate(`/trip/${id}`);
   };

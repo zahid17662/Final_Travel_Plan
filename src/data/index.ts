@@ -1,4 +1,16 @@
-export type Trip = { id: string; title: string; dates: string; places: string; photo: string; destination: string; status: "upcoming" | "past" | "draft"; privacy?: string; start?: string; collaborators?: string[] };
+export type Trip = {
+  id: string;
+  title: string;
+  dates: string;
+  places: string;
+  photo: string;
+  destination: string;
+  status: "upcoming" | "past" | "draft";
+  privacy?: string;
+  start?: string;
+  collaborators?: string[];
+  userId?: string;
+};
 export type Guide = { id: string; title: string; blurb: string; author: string; likes: number; views: number; photo: string };
 export type Destination = { slug: string; name: string; country: string; blurb: string; photo: string; bestTime: string; tags: string[] };
 export type Hotel = { id: string; name: string; city: string; price: number; rating: number; photo: string };
@@ -6,7 +18,42 @@ export type Flight = { id: string; from: string; to: string; depart: string; arr
 export type Post = { id: string; title: string; excerpt: string; date: string; category: string; photo: string };
 export type Plan = { id: string; name: string; price: string; period: string; features: string[]; featured?: boolean };
 
-export const currentUser = { name: "Mia Laurent", handle: "@mia", email: "mia@travelplan.app", countries: 0, cities: 0, bio: "Travel Newcomer" };
+export const getCurrentAuthUser = () => {
+  try {
+    const raw = localStorage.getItem("tp_auth_user");
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // ignore
+  }
+  return {
+    id: "u_mia",
+    name: "Mia Laurent",
+    email: "mia@travelplan.app",
+    handle: "@mia",
+    bio: "Collecting city breaks and slow mornings. Always planning the next trip.",
+  };
+};
+
+export const currentUser = {
+  get id() {
+    return getCurrentAuthUser().id;
+  },
+  get name() {
+    return getCurrentAuthUser().name;
+  },
+  get handle() {
+    const u = getCurrentAuthUser();
+    return u.handle || `@${u.name.toLowerCase().replace(/[^a-z0-9]/g, "") || "traveler"}`;
+  },
+  get email() {
+    return getCurrentAuthUser().email;
+  },
+  get bio() {
+    return getCurrentAuthUser().bio || "Collecting city breaks and slow mornings. Always planning the next trip.";
+  },
+  countries: 0,
+  cities: 0,
+};
 
 export const trips: Trip[] = [
   { id: "coxs-bazar", title: "Trip to Cox's Bazar", dates: "Nov 4 – 11", start: "2026-11-04", places: "6 places", destination: "Cox's Bazar, Bangladesh", photo: "photo-1507525428034-b723cf961d3e", status: "upcoming", collaborators: ["Tareq", "Mia"] },
@@ -27,6 +74,7 @@ export const guides: Guide[] = [
 ];
 
 export const destinations: Destination[] = [
+  { slug: "rome", name: "Rome", country: "Italy", blurb: "The Eternal City: ancient ruins, vibrant piazzas, and world-class cuisine.", photo: "photo-1552832230-c0197dd311b5", bestTime: "Apr – Oct", tags: ["City", "History", "Food", "Culture"] },
   { slug: "paris", name: "Paris", country: "France", blurb: "Cafés, museums and long walks along the Seine.", photo: "photo-1637851058613-95f0d41c3c2f", bestTime: "Apr – Jun", tags: ["City", "Food", "Museums"] },
   { slug: "london", name: "London", country: "United Kingdom", blurb: "Markets, royal parks and world-class theatre.", photo: "photo-1549483249-f0b359d1e289", bestTime: "May – Sep", tags: ["City", "History"] },
   { slug: "kyoto", name: "Kyoto", country: "Japan", blurb: "Ancient temples and bamboo forests.", photo: "photo-1493976040374-85c8e12f0c0e", bestTime: "Mar – May", tags: ["Culture", "Nature"] },
@@ -98,36 +146,84 @@ export const places: Place[] = [
 ];
 
 const ALL_KEY = "tp_trips_all";
-export const loadTrips = (): Trip[] => {
+
+export const loadTrips = (userId?: string): Trip[] => {
+  const uid = userId || getCurrentAuthUser()?.id || "default";
+  const userKey = `tp_trips_${uid}`;
+
   try {
-    const raw = localStorage.getItem(ALL_KEY);
-    if (!raw) {
-      persistTrips(trips);
+    const raw = localStorage.getItem(userKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+
+    // 1. Demo user (Mia Laurent) gets the demo sample trips
+    if (uid === "u_mia") {
+      persistTrips(trips, uid);
       return trips;
     }
-    const parsed = JSON.parse(raw) as Trip[];
-    // Ensure all default seeded trips are present
-    const existingIds = new Set(parsed.map((t) => t.id));
-    let hasNew = false;
-    const combined = [...parsed];
-    for (const defaultTrip of trips) {
-      if (!existingIds.has(defaultTrip.id)) {
-        combined.push(defaultTrip);
-        hasNew = true;
+
+    // 2. Migration for Tareq: if Tareq had trips previously stored in tp_trips_all
+    const active = getCurrentAuthUser();
+    const isTareq = uid.includes("tareq") || (active.name && active.name.toLowerCase().includes("tareq"));
+    const legacy = localStorage.getItem(ALL_KEY);
+    if (isTareq && legacy) {
+      try {
+        const parsedLegacy = JSON.parse(legacy) as Trip[];
+        if (Array.isArray(parsedLegacy) && parsedLegacy.length > 0) {
+          persistTrips(parsedLegacy, uid);
+          return parsedLegacy;
+        }
+      } catch {
+        // ignore
       }
     }
-    if (hasNew) {
-      persistTrips(combined);
-    }
-    return combined;
+
+    // 3. For any other user (switched accounts, new Google users, new registrations):
+    // Start with a clean, isolated empty trip list so one user's data is NEVER shown to another user!
+    persistTrips([], uid);
+    return [];
   } catch {
-    return trips;
+    return [];
   }
 };
-export const persistTrips = (list: Trip[]) => { try { localStorage.setItem(ALL_KEY, JSON.stringify(list)); } catch { /* storage unavailable */ } };
-export const saveTrip = (t: Trip) => {
-  const current = loadTrips();
-  const exists = current.some((x) => x.id === t.id);
-  const updated = exists ? current.map((x) => (x.id === t.id ? t : x)) : [t, ...current];
-  persistTrips(updated);
+
+export const persistTrips = (list: Trip[], userId?: string) => {
+  const uid = userId || getCurrentAuthUser()?.id || "default";
+  const userKey = `tp_trips_${uid}`;
+  try {
+    localStorage.setItem(userKey, JSON.stringify(list));
+    // If demo or tareq, keep ALL_KEY updated for backward compatibility
+    const active = getCurrentAuthUser();
+    if (uid === "u_mia" || uid.includes("tareq") || (active.name && active.name.toLowerCase().includes("tareq"))) {
+      localStorage.setItem(ALL_KEY, JSON.stringify(list));
+    }
+  } catch {
+    // storage unavailable
+  }
+};
+
+export const saveTrip = (t: Trip, userId?: string) => {
+  const uid = userId || getCurrentAuthUser()?.id || "default";
+  const user = getCurrentAuthUser();
+  const tripWithOwner: Trip = {
+    ...t,
+    userId: t.userId || uid,
+    collaborators:
+      t.collaborators && t.collaborators.length > 0
+        ? t.collaborators
+        : [user?.name || "Traveler"],
+  };
+  const current = loadTrips(uid);
+  const exists = current.some((x) => x.id === tripWithOwner.id);
+  const updated = exists ? current.map((x) => (x.id === tripWithOwner.id ? tripWithOwner : x)) : [tripWithOwner, ...current];
+  persistTrips(updated, uid);
+};
+
+export const deleteTrip = (tripId: string, userId?: string) => {
+  const uid = userId || getCurrentAuthUser()?.id || "default";
+  const current = loadTrips(uid);
+  const updated = current.filter((x) => x.id !== tripId);
+  persistTrips(updated, uid);
 };

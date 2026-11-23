@@ -6,6 +6,7 @@ import Dropdown from "./Dropdown";
 import { SearchBar } from "./Field";
 import { MenuIcon } from "./icons";
 import NotificationsMenu from "./NotificationsMenu";
+import GoogleAccountChooserModal from "../auth/GoogleAccountChooserModal";
 import {
   ManageHotelsModal,
   LanguageModal,
@@ -46,6 +47,7 @@ export default function Navbar({ loggedIn, overlay = false, activeHref, links = 
   const [languageModalOpen, setLanguageModalOpen] = useState(false);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [trashModalOpen, setTrashModalOpen] = useState(false);
+  const [accountChooserOpen, setAccountChooserOpen] = useState(false);
 
   let authContext: ReturnType<typeof useAuth> | null = null;
   try {
@@ -68,6 +70,7 @@ export default function Navbar({ loggedIn, overlay = false, activeHref, links = 
       <LanguageModal open={languageModalOpen} onClose={() => setLanguageModalOpen(false)} />
       <HistoryModal open={historyModalOpen} onClose={() => setHistoryModalOpen(false)} />
       <TrashModal open={trashModalOpen} onClose={() => setTrashModalOpen(false)} />
+      <GoogleAccountChooserModal open={accountChooserOpen} onClose={() => setAccountChooserOpen(false)} />
 
       <header className={`relative z-30 ${overlay ? "text-white" : "sticky top-0 border-b border-navy/10 bg-white/90 text-navy backdrop-blur"}`}>
         <div className="relative flex items-center justify-between px-6 py-4 md:px-10">
@@ -129,6 +132,11 @@ export default function Navbar({ loggedIn, overlay = false, activeHref, links = 
                     icon: <svg className="w-4 h-4 text-navy/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>,
                   },
                   ...(authContext?.user?.role === "admin" ? [{ label: "🛡️ Admin Panel", href: "#/admin" }] : []),
+                  {
+                    label: "Switch account",
+                    icon: <svg className="w-4 h-4 text-navy/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>,
+                    onSelect: () => setAccountChooserOpen(true),
+                  },
                   {
                     label: "Log out",
                     danger: true,

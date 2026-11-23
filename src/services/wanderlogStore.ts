@@ -1,4 +1,4 @@
-import { loadTrips, persistTrips, type Trip } from "../data";
+import { currentUser, loadTrips, persistTrips, type Trip } from "../data";
 
 export interface HistoryItem {
   id: string;
@@ -32,49 +32,52 @@ export interface LocalePrefs {
   temperatureUnit: "c" | "f";
 }
 
-const HISTORY_KEY = "tp_history";
-const TRASH_KEY = "tp_trips_trash";
-const HOTELS_KEY = "tp_managed_hotels";
 const LOCALE_KEY = "tp_locale";
+const getUid = (userId?: string) => userId || currentUser.id || "default";
 
 // ----------------- History -----------------
-export function getHistory(): HistoryItem[] {
+export function getHistory(userId?: string): HistoryItem[] {
+  const uid = getUid(userId);
   try {
-    const raw = localStorage.getItem(HISTORY_KEY);
+    const raw = localStorage.getItem(`tp_history_${uid}`);
     if (raw) return JSON.parse(raw);
   } catch {
     // ignore
   }
-  return [
-    {
-      id: "h_1",
-      tripId: "coxs-bazar",
-      title: "Trip to Cox's Bazar",
-      destination: "Cox's Bazar, Bangladesh",
-      action: "Viewed trip & itinerary",
-      timestamp: Date.now() - 1000 * 60 * 5,
-    },
-    {
-      id: "h_2",
-      tripId: "london-oct",
-      title: "Trip to London",
-      destination: "London, United Kingdom",
-      action: "Updated places to visit",
-      timestamp: Date.now() - 1000 * 60 * 45,
-    },
-    {
-      id: "h_3",
-      tripId: "kyoto-spring",
-      title: "Kyoto in spring",
-      destination: "Kyoto, Japan",
-      action: "Optimized Day 1 route",
-      timestamp: Date.now() - 1000 * 60 * 60 * 3,
-    },
-  ];
+  if (uid === "u_mia") {
+    return [
+      {
+        id: "h_1",
+        tripId: "coxs-bazar",
+        title: "Trip to Cox's Bazar",
+        destination: "Cox's Bazar, Bangladesh",
+        action: "Viewed trip & itinerary",
+        timestamp: Date.now() - 1000 * 60 * 5,
+      },
+      {
+        id: "h_2",
+        tripId: "london-oct",
+        title: "Trip to London",
+        destination: "London, United Kingdom",
+        action: "Updated places to visit",
+        timestamp: Date.now() - 1000 * 60 * 45,
+      },
+      {
+        id: "h_3",
+        tripId: "kyoto-spring",
+        title: "Kyoto in spring",
+        destination: "Kyoto, Japan",
+        action: "Optimized Day 1 route",
+        timestamp: Date.now() - 1000 * 60 * 60 * 3,
+      },
+    ];
+  }
+  return [];
 }
 
-export function recordHistory(item: { tripId: string; title: string; destination: string; action: string }) {
-  const list = getHistory();
+export function recordHistory(item: { tripId: string; title: string; destination: string; action: string }, userId?: string) {
+  const uid = getUid(userId);
+  const list = getHistory(uid);
   const newItem: HistoryItem = {
     id: `h_${Date.now()}`,
     ...item,
@@ -83,24 +86,26 @@ export function recordHistory(item: { tripId: string; title: string; destination
   const filtered = list.filter((h) => !(h.tripId === item.tripId && h.action === item.action));
   const updated = [newItem, ...filtered].slice(0, 30);
   try {
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(updated));
+    localStorage.setItem(`tp_history_${uid}`, JSON.stringify(updated));
   } catch {
     // ignore
   }
 }
 
-export function clearHistory() {
+export function clearHistory(userId?: string) {
+  const uid = getUid(userId);
   try {
-    localStorage.removeItem(HISTORY_KEY);
+    localStorage.removeItem(`tp_history_${uid}`);
   } catch {
     // ignore
   }
 }
 
 // ----------------- Trash -----------------
-export function getTrash(): TrashItem[] {
+export function getTrash(userId?: string): TrashItem[] {
+  const uid = getUid(userId);
   try {
-    const raw = localStorage.getItem(TRASH_KEY);
+    const raw = localStorage.getItem(`tp_trips_trash_${uid}`);
     if (raw) return JSON.parse(raw);
   } catch {
     // ignore
@@ -108,56 +113,60 @@ export function getTrash(): TrashItem[] {
   return [];
 }
 
-export function moveToTrash(trip: Trip) {
-  const trash = getTrash();
+export function moveToTrash(trip: Trip, userId?: string) {
+  const uid = getUid(userId);
+  const trash = getTrash(uid);
   const trashItem: TrashItem = {
     ...trip,
     deletedAt: Date.now(),
   };
   const updatedTrash = [trashItem, ...trash.filter((t) => t.id !== trip.id)];
   try {
-    localStorage.setItem(TRASH_KEY, JSON.stringify(updatedTrash));
+    localStorage.setItem(`tp_trips_trash_${uid}`, JSON.stringify(updatedTrash));
   } catch {
     // ignore
   }
 
   // Remove from active trips
-  const active = loadTrips().filter((t) => t.id !== trip.id);
-  persistTrips(active);
+  const active = loadTrips(uid).filter((t) => t.id !== trip.id);
+  persistTrips(active, uid);
 }
 
-export function restoreFromTrash(tripId: string): Trip | null {
-  const trash = getTrash();
+export function restoreFromTrash(tripId: string, userId?: string): Trip | null {
+  const uid = getUid(userId);
+  const trash = getTrash(uid);
   const item = trash.find((t) => t.id === tripId);
   if (!item) return null;
 
   // Remove from trash
   const remainingTrash = trash.filter((t) => t.id !== tripId);
   try {
-    localStorage.setItem(TRASH_KEY, JSON.stringify(remainingTrash));
+    localStorage.setItem(`tp_trips_trash_${uid}`, JSON.stringify(remainingTrash));
   } catch {
     // ignore
   }
 
   // Restore to active trips
   const { deletedAt, ...restoredTrip } = item;
-  const active = loadTrips();
-  persistTrips([restoredTrip, ...active.filter((t) => t.id !== tripId)]);
+  const active = loadTrips(uid);
+  persistTrips([restoredTrip, ...active.filter((t) => t.id !== tripId)], uid);
   return restoredTrip;
 }
 
-export function deletePermanently(tripId: string) {
-  const trash = getTrash().filter((t) => t.id !== tripId);
+export function deletePermanently(tripId: string, userId?: string) {
+  const uid = getUid(userId);
+  const trash = getTrash(uid).filter((t) => t.id !== tripId);
   try {
-    localStorage.setItem(TRASH_KEY, JSON.stringify(trash));
+    localStorage.setItem(`tp_trips_trash_${uid}`, JSON.stringify(trash));
   } catch {
     // ignore
   }
 }
 
-export function emptyTrash() {
+export function emptyTrash(userId?: string) {
+  const uid = getUid(userId);
   try {
-    localStorage.removeItem(TRASH_KEY);
+    localStorage.removeItem(`tp_trips_trash_${uid}`);
   } catch {
     // ignore
   }
@@ -200,35 +209,41 @@ const DEFAULT_HOTELS: ManagedHotel[] = [
   },
 ];
 
-export function getManagedHotels(): ManagedHotel[] {
+export function getManagedHotels(userId?: string): ManagedHotel[] {
+  const uid = getUid(userId);
   try {
-    const raw = localStorage.getItem(HOTELS_KEY);
+    const raw = localStorage.getItem(`tp_managed_hotels_${uid}`);
     if (raw) return JSON.parse(raw);
   } catch {
     // ignore
   }
-  return DEFAULT_HOTELS;
+  if (uid === "u_mia") {
+    return DEFAULT_HOTELS;
+  }
+  return [];
 }
 
-export function addManagedHotel(hotel: Omit<ManagedHotel, "id">): ManagedHotel {
-  const hotels = getManagedHotels();
+export function addManagedHotel(hotel: Omit<ManagedHotel, "id">, userId?: string): ManagedHotel {
+  const uid = getUid(userId);
+  const hotels = getManagedHotels(uid);
   const record: ManagedHotel = {
     ...hotel,
     id: `mh_${Date.now()}`,
   };
   const updated = [record, ...hotels];
   try {
-    localStorage.setItem(HOTELS_KEY, JSON.stringify(updated));
+    localStorage.setItem(`tp_managed_hotels_${uid}`, JSON.stringify(updated));
   } catch {
     // ignore
   }
   return record;
 }
 
-export function deleteManagedHotel(id: string) {
-  const updated = getManagedHotels().filter((h) => h.id !== id);
+export function deleteManagedHotel(id: string, userId?: string) {
+  const uid = getUid(userId);
+  const updated = getManagedHotels(uid).filter((h) => h.id !== id);
   try {
-    localStorage.setItem(HOTELS_KEY, JSON.stringify(updated));
+    localStorage.setItem(`tp_managed_hotels_${uid}`, JSON.stringify(updated));
   } catch {
     // ignore
   }

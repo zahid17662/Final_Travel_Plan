@@ -9,6 +9,9 @@ export interface AuthUser {
   handle?: string;
   bio?: string;
   role?: string;
+  location?: string;
+  website?: string;
+  cover?: string;
 }
 
 interface LoginPayload {
@@ -39,6 +42,7 @@ interface AuthContextType {
   loginAsDemo: () => Promise<AuthUser>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  updateUser: (updates: Partial<AuthUser>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -186,31 +190,79 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (existing.password && cleanPassword && existing.password !== cleanPassword) {
         throw new Error("Incorrect password. Please try again or use Quick Demo.");
       }
+
+      let profileData: any = null;
+      try {
+        const raw = localStorage.getItem(`tp_profile_${existing.id}`);
+        if (raw) profileData = JSON.parse(raw);
+      } catch {
+        // ignore
+      }
+
       const authUser: AuthUser = {
         id: existing.id,
-        name: existing.name,
+        name: profileData?.name || existing.name,
         email: existing.email,
-        handle: existing.handle,
-        avatar: existing.avatar,
-        bio: existing.bio,
+        handle: profileData?.handle || existing.handle,
+        avatar: profileData?.avatar || existing.avatar,
+        bio: profileData?.bio || existing.bio,
+        location: profileData?.location || existing.location || "",
+        website: profileData?.website || existing.website || "",
+        cover: profileData?.cover || existing.cover || "",
+        role: existing.role || "user",
       };
       setUser(authUser);
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(authUser));
+      window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: authUser }));
       return authUser;
     }
 
     // Allow logging into newly created session or demo user
+    const newId = `u_${Date.now()}`;
+    const newName = cleanEmail.split("@")[0].replace(/[._]/g, " ");
+    const newHandle = `@${cleanEmail.split("@")[0].replace(/[^a-z0-9]/g, "") || "traveller"}`;
     const newUser: AuthUser = {
-      id: `u_${Date.now()}`,
-      name: cleanEmail.split("@")[0].replace(/[._]/g, " "),
+      id: newId,
+      name: newName,
       email: cleanEmail,
-      handle: `@${cleanEmail.split("@")[0].replace(/[^a-z0-9]/g, "") || "traveller"}`,
+      handle: newHandle,
+      bio: "Excited to explore the world with Travel Plan.",
+      location: "",
+      website: "",
+      avatar: "",
+      cover: "",
+      role: "user",
     };
     users.push({ ...newUser, password: cleanPassword || "Password123!" });
     saveRegisteredUsers(users);
 
+    try {
+      localStorage.setItem(`tp_profile_${newId}`, JSON.stringify({
+        name: newUser.name,
+        handle: newUser.handle,
+        bio: newUser.bio,
+        location: "",
+        website: "",
+        avatar: "",
+        cover: "",
+      }));
+      localStorage.setItem(`tp_settings_${newId}`, JSON.stringify({
+        email: cleanEmail,
+        twoFactor: false,
+        nEmailReminders: true, nEmailComments: true, nEmailInvites: true, nEmailNews: false,
+        nPushEdits: true, nPushComments: false, nPushDeals: false, digest: "weekly",
+        visibility: "public", showMap: true, showTrips: true, showGuides: true,
+        findByEmail: false, analytics: true, language: "en", currency: "usd",
+        dateFormat: "mdy", weekStart: "sun", distance: "km", temp: "c", clock: "24",
+        connected: ["google"], plan: "free",
+      }));
+    } catch {
+      // ignore
+    }
+
     setUser(newUser);
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(newUser));
+    window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: newUser }));
     return newUser;
   };
 
@@ -237,6 +289,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             localStorage.setItem("tp_auth_token", data.token);
           }
           localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(userData));
+          window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: userData }));
           return userData;
         }
       }
@@ -251,19 +304,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error("An account with this email already exists. Please log in instead.");
     }
 
+    const newId = `u_${Date.now()}`;
     const newUser: AuthUser = {
-      id: `u_${Date.now()}`,
+      id: newId,
       name: cleanName,
       email: cleanEmail,
       handle: `@${cleanName.toLowerCase().replace(/[^a-z0-9]/g, "") || "traveller"}`,
       bio: "Excited to explore the world with Travel Plan.",
+      location: "",
+      website: "",
+      avatar: "",
+      cover: "",
+      role: "user",
     };
 
     users.push({ ...newUser, password: cleanPassword });
     saveRegisteredUsers(users);
 
+    try {
+      localStorage.setItem(`tp_profile_${newId}`, JSON.stringify({
+        name: newUser.name,
+        handle: newUser.handle,
+        bio: newUser.bio,
+        location: "",
+        website: "",
+        avatar: "",
+        cover: "",
+      }));
+      localStorage.setItem(`tp_settings_${newId}`, JSON.stringify({
+        email: cleanEmail,
+        twoFactor: false,
+        nEmailReminders: true, nEmailComments: true, nEmailInvites: true, nEmailNews: false,
+        nPushEdits: true, nPushComments: false, nPushDeals: false, digest: "weekly",
+        visibility: "public", showMap: true, showTrips: true, showGuides: true,
+        findByEmail: false, analytics: true, language: "en", currency: "usd",
+        dateFormat: "mdy", weekStart: "sun", distance: "km", temp: "c", clock: "24",
+        connected: ["google"], plan: "free",
+      }));
+    } catch {
+      // ignore
+    }
+
     setUser(newUser);
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(newUser));
+    window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: newUser }));
     return newUser;
   };
 
@@ -271,18 +355,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const cleanEmail = account.email.trim().toLowerCase();
     const cleanName = account.name.trim();
     const handleName = cleanName.toLowerCase().replace(/[^a-z0-9]/g, "") || "googleuser";
+    const userId = `u_google_${cleanEmail.replace(/[^a-z0-9]/g, "_")}`;
+
+    // Load previously saved profile for this user ID if it exists
+    let existingProfile: any = null;
+    try {
+      const savedProf = localStorage.getItem(`tp_profile_${userId}`);
+      if (savedProf) {
+        existingProfile = JSON.parse(savedProf);
+      } else {
+        // Check if legacy profile matches this user (e.g. Tareq)
+        const legacy = localStorage.getItem("tp_profile");
+        if (legacy) {
+          const parsed = JSON.parse(legacy);
+          if (parsed && (
+            (parsed.name && parsed.name.toLowerCase() === cleanName.toLowerCase()) ||
+            (cleanName.toLowerCase().includes("tareq") || cleanEmail.includes("tareq"))
+          )) {
+            existingProfile = parsed;
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
 
     const authUser: AuthUser = {
-      id: `u_google_${cleanEmail.replace(/[^a-z0-9]/g, "_")}`,
-      name: cleanName,
+      id: userId,
+      name: existingProfile?.name || cleanName,
       email: cleanEmail,
-      handle: `@${handleName.slice(0, 16)}`,
-      avatar: account.avatar || "",
-      bio: "Signed in with Google Account.",
+      handle: existingProfile?.handle || `@${handleName.slice(0, 16)}`,
+      avatar: existingProfile?.avatar || account.avatar || "",
+      bio: existingProfile?.bio || "Signed in with Google Account.",
+      location: existingProfile?.location || "",
+      website: existingProfile?.website || "",
+      cover: existingProfile?.cover || "",
+      role: "user",
     };
 
     const users = getRegisteredUsers();
-    const existingIndex = users.findIndex((u) => u.email.toLowerCase() === cleanEmail);
+    const existingIndex = users.findIndex((u) => u.email.toLowerCase() === cleanEmail || u.id === userId);
     if (existingIndex >= 0) {
       users[existingIndex] = { ...users[existingIndex], ...authUser };
     } else {
@@ -290,8 +402,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     saveRegisteredUsers(users);
 
+    try {
+      localStorage.setItem(`tp_profile_${userId}`, JSON.stringify({
+        name: authUser.name,
+        handle: authUser.handle,
+        bio: authUser.bio,
+        location: authUser.location || "",
+        website: authUser.website || "",
+        avatar: authUser.avatar || "",
+        cover: authUser.cover || "",
+      }));
+      if (!localStorage.getItem(`tp_settings_${userId}`)) {
+        localStorage.setItem(`tp_settings_${userId}`, JSON.stringify({
+          email: cleanEmail,
+          twoFactor: false,
+          nEmailReminders: true, nEmailComments: true, nEmailInvites: true, nEmailNews: false,
+          nPushEdits: true, nPushComments: false, nPushDeals: false, digest: "weekly",
+          visibility: "public", showMap: true, showTrips: true, showGuides: true,
+          findByEmail: false, analytics: true, language: "en", currency: "usd",
+          dateFormat: "mdy", weekStart: "sun", distance: "km", temp: "c", clock: "24",
+          connected: ["google"], plan: "free",
+        }));
+      }
+    } catch {
+      // ignore
+    }
+
     setUser(authUser);
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(authUser));
+    window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: authUser }));
     return authUser;
   };
 
@@ -324,12 +463,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       handle: `@${id}user`,
     };
 
+    const userId = `u_${id}_${Date.now()}`;
     const user: AuthUser = {
-      id: `u_${id}_${Date.now()}`,
+      id: userId,
       name: profile.name || "Traveler",
       email: profile.email || "user@travelplan.app",
       handle: profile.handle || "@traveler",
       bio: `Signed in via ${provider}.`,
+      location: "",
+      website: "",
+      avatar: "",
+      cover: "",
+      role: "user",
     };
 
     const users = getRegisteredUsers();
@@ -338,14 +483,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       saveRegisteredUsers(users);
     }
 
+    try {
+      localStorage.setItem(`tp_profile_${userId}`, JSON.stringify({
+        name: user.name,
+        handle: user.handle,
+        bio: user.bio,
+        location: "",
+        website: "",
+        avatar: "",
+        cover: "",
+      }));
+      localStorage.setItem(`tp_settings_${userId}`, JSON.stringify({
+        email: user.email,
+        twoFactor: false,
+        nEmailReminders: true, nEmailComments: true, nEmailInvites: true, nEmailNews: false,
+        nPushEdits: true, nPushComments: false, nPushDeals: false, digest: "weekly",
+        visibility: "public", showMap: true, showTrips: true, showGuides: true,
+        findByEmail: false, analytics: true, language: "en", currency: "usd",
+        dateFormat: "mdy", weekStart: "sun", distance: "km", temp: "c", clock: "24",
+        connected: [id], plan: "free",
+      }));
+    } catch {
+      // ignore
+    }
+
     setUser(user);
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(user));
+    window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: user }));
     return user;
   };
 
   const loginAsDemo = async (): Promise<AuthUser> => {
     setUser(DEFAULT_DEMO_USER);
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(DEFAULT_DEMO_USER));
+    try {
+      localStorage.setItem(`tp_profile_${DEFAULT_DEMO_USER.id}`, JSON.stringify({
+        name: DEFAULT_DEMO_USER.name,
+        handle: DEFAULT_DEMO_USER.handle,
+        bio: DEFAULT_DEMO_USER.bio,
+        location: "Lyon, France",
+        website: "",
+        avatar: "",
+        cover: "",
+      }));
+    } catch {
+      // ignore
+    }
+    window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: DEFAULT_DEMO_USER }));
     return DEFAULT_DEMO_USER;
   };
 
@@ -355,7 +539,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await fetch("/auth/logout", {
         method: "POST",
         credentials: "include",
-        // Lets the server revoke this session even when cookies are not sent (cross-origin setups).
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       }).catch(() => null);
     } catch {
@@ -364,7 +547,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       localStorage.removeItem(LOCAL_STORAGE_KEY);
       localStorage.removeItem("tp_auth_token");
+      window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: null }));
     }
+  };
+
+  const updateUser = (updates: Partial<AuthUser>): void => {
+    setUser((prev) => {
+      if (!prev) return null;
+      const updated: AuthUser = { ...prev, ...updates };
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
+        const users = getRegisteredUsers();
+        const idx = users.findIndex((u) => u.id === updated.id || u.email.toLowerCase() === prev.email.toLowerCase());
+        if (idx >= 0) {
+          users[idx] = { ...users[idx], ...updated };
+          saveRegisteredUsers(users);
+        }
+      } catch {
+        // ignore
+      }
+      window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: updated }));
+      return updated;
+    });
   };
 
   const refreshUser = async (): Promise<void> => {
@@ -384,6 +588,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loginAsDemo,
         logout,
         refreshUser,
+        updateUser,
       }}
     >
       {children}

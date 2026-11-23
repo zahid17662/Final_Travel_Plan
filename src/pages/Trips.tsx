@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
   Button, Container, CopyIcon, EditIcon, EmptyState, GridIcon, GuideCard, Input, ListIcon, Modal, Page,
@@ -6,6 +6,7 @@ import {
 } from "../components/ui";
 import type { DropdownItem } from "../components/ui";
 import PlanTripModal from "../components/trip/PlanTripModal";
+import { useAuth } from "../context/AuthContext";
 import { guides, loadTrips, persistTrips } from "../data";
 import type { Trip } from "../data";
 
@@ -37,7 +38,9 @@ function sortTrips(list: Trip[], sort: Sort) {
 
 function TripsBody() {
   const toast = useToast();
-  const [all, setAll] = useState<Trip[]>(loadTrips);
+  const { user } = useAuth();
+  const userId = user?.id;
+  const [all, setAll] = useState<Trip[]>(() => loadTrips(userId));
   const [tab, setTab] = useState<string>("upcoming");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [query, setQuery] = useState("");
@@ -47,7 +50,11 @@ function TripsBody() {
   const [name, setName] = useState("");
   const [deleting, setDeleting] = useState<Trip>();
 
-  const commit = (next: Trip[]) => { setAll(next); persistTrips(next); };
+  useEffect(() => {
+    setAll(loadTrips(userId));
+  }, [userId]);
+
+  const commit = (next: Trip[]) => { setAll(next); persistTrips(next, userId); };
   const count = (s: string) => all.filter((t) => t.status === s).length;
 
   const visible = useMemo(() => {

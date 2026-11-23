@@ -2,6 +2,7 @@ import { useState } from "react";
 import type React from "react";
 import { useAuth } from "../context/AuthContext";
 import Dropdown from "./ui/Dropdown";
+import GoogleAccountChooserModal from "./auth/GoogleAccountChooserModal";
 import {
   ManageHotelsModal,
   LanguageModal,
@@ -24,6 +25,7 @@ export default function Hero({ variant = "landing", onPlanTrip, onLogin, onSignu
   const [languageModalOpen, setLanguageModalOpen] = useState(false);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [trashModalOpen, setTrashModalOpen] = useState(false);
+  const [accountChooserOpen, setAccountChooserOpen] = useState(false);
 
   let authContext: ReturnType<typeof useAuth> | null = null;
   try {
@@ -42,6 +44,7 @@ export default function Hero({ variant = "landing", onPlanTrip, onLogin, onSignu
       <LanguageModal open={languageModalOpen} onClose={() => setLanguageModalOpen(false)} />
       <HistoryModal open={historyModalOpen} onClose={() => setHistoryModalOpen(false)} />
       <TrashModal open={trashModalOpen} onClose={() => setTrashModalOpen(false)} />
+      <GoogleAccountChooserModal open={accountChooserOpen} onClose={() => setAccountChooserOpen(false)} />
 
       <section className="h-screen min-h-[640px] p-3">
       <div className="relative h-full overflow-hidden rounded-2xl bg-navy">
@@ -120,6 +123,11 @@ export default function Hero({ variant = "landing", onPlanTrip, onLogin, onSignu
                     icon: <svg className="w-4 h-4 text-navy/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>,
                   },
                   ...(user?.role === "admin" ? [{ label: "🛡️ Admin Panel", href: "#/admin" }] : []),
+                  {
+                    label: "Switch account",
+                    icon: <svg className="w-4 h-4 text-navy/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>,
+                    onSelect: () => setAccountChooserOpen(true),
+                  },
                   {
                     label: "Log out",
                     danger: true,

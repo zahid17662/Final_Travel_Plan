@@ -48,24 +48,58 @@ export const seedGuides = (): FullGuide[] => baseGuides.map((g) => ({
   tags: extra[g.id].tags, published: true, sections: extra[g.id].sections, likes: g.likes, saves: extra[g.id].saves, views: g.views, updated: Date.parse("2026-09-01"),
 }));
 
-const GK = "tp_guides_user", SK = "tp_guides_state", CK = "tp_guides_comments";
+const CK = "tp_guides_comments";
+const getUid = (userId?: string) => userId || currentUser.id || "default";
 const read = <T,>(k: string, d: T): T => { try { const r = localStorage.getItem(k); return r ? (JSON.parse(r) as T) : d; } catch { return d; } };
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
 
-export const loadGuides = (): FullGuide[] => {
-  const mine = read<FullGuide[]>(GK, []);
+export const loadGuides = (userId?: string): FullGuide[] => {
+  const uidStr = getUid(userId);
+  const key = `tp_guides_user_${uidStr}`;
+  const mine = read<FullGuide[]>(key, []);
   const ids = new Set(mine.map((g) => g.id));
   return [...mine, ...seedGuides().filter((g) => !ids.has(g.id))];
 };
-export const getGuide = (id?: string) => loadGuides().find((g) => g.id === id);
-export const upsertGuide = (g: FullGuide) => { write(GK, [{ ...g, mine: true, updated: Date.now() }, ...read<FullGuide[]>(GK, []).filter((x) => x.id !== g.id)]); };
-export const deleteGuide = (id: string) => write(GK, read<FullGuide[]>(GK, []).filter((x) => x.id !== id));
-export const newGuide = (): FullGuide => ({ id: `g-${uid()}`, title: "", blurb: "", author: currentUser.name, authorBio: currentUser.bio, cover: "", destination: "", tags: [], published: false, sections: [{ id: uid(), title: "", places: [] }], likes: 0, saves: 0, views: 0, mine: true, updated: Date.now() });
+export const getGuide = (id?: string, userId?: string) => loadGuides(userId).find((g) => g.id === id);
+export const upsertGuide = (g: FullGuide, userId?: string) => {
+  const uidStr = getUid(userId);
+  const key = `tp_guides_user_${uidStr}`;
+  write(key, [{ ...g, mine: true, updated: Date.now() }, ...read<FullGuide[]>(key, []).filter((x) => x.id !== g.id)]);
+};
+export const deleteGuide = (id: string, userId?: string) => {
+  const uidStr = getUid(userId);
+  const key = `tp_guides_user_${uidStr}`;
+  write(key, read<FullGuide[]>(key, []).filter((x) => x.id !== id));
+};
+export const newGuide = (_userId?: string): FullGuide => ({
+  id: `g-${uid()}`,
+  title: "",
+  blurb: "",
+  author: currentUser.name,
+  authorBio: currentUser.bio,
+  cover: "",
+  destination: "",
+  tags: [],
+  published: false,
+  sections: [{ id: uid(), title: "", places: [] }],
+  likes: 0,
+  saves: 0,
+  views: 0,
+  mine: true,
+  updated: Date.now(),
+});
 
-export const loadState = (): UserState => read<UserState>(SK, { liked: [], saved: [] });
-export const toggleState = (kind: "liked" | "saved", id: string): UserState => {
-  const s = loadState(); const has = s[kind].includes(id);
-  const next = { ...s, [kind]: has ? s[kind].filter((x) => x !== id) : [...s[kind], id] }; write(SK, next); return next;
+export const loadState = (userId?: string): UserState => {
+  const uidStr = getUid(userId);
+  return read<UserState>(`tp_guides_state_${uidStr}`, { liked: [], saved: [] });
+};
+export const toggleState = (kind: "liked" | "saved", id: string, userId?: string): UserState => {
+  const uidStr = getUid(userId);
+  const s = loadState(uidStr);
+  const has = s[kind].includes(id);
+  const next = { ...s, [kind]: has ? s[kind].filter((x) => x !== id) : [...s[kind], id] };
+  write(`tp_guides_state_${uidStr}`, next);
+  return next;
 };
 
 const seedComments = (): GComment[] => [

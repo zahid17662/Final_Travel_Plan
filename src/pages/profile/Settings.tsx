@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { Avatar, Badge, Button, Container, Input, Modal, Page, Select, SidebarLayout, Sidebar, Textarea, Toggle, useToast } from "../../components/ui";
 import type { SidebarItem } from "../../components/ui";
+import { useAuth } from "../../context/AuthContext";
 import { plans } from "../../data";
 import { coverSrc } from "../../data/guidesStore";
 import { loadProfile, loadSettings, saveProfile, saveSettings } from "../../data/profile";
@@ -20,7 +21,13 @@ function Body() {
   const { section = "account" } = useParams();
   const { show } = useToast();
   const nav = useNavigate();
-  const [saved, setSaved] = useState({ p: loadProfile(), s: loadSettings() });
+  const { user, updateUser } = useAuth();
+  const userId = user?.id;
+
+  const [saved, setSaved] = useState(() => ({
+    p: loadProfile(userId, user),
+    s: loadSettings(userId, user),
+  }));
   const [p, setP] = useState<Profile>(saved.p);
   const [s, setS] = useState<Settings>(saved.s);
   const [pw, setPw] = useState({ cur: "", next: "" });
@@ -31,12 +38,36 @@ function Body() {
   const avatar = useRef<HTMLInputElement>(null);
   const cover = useRef<HTMLInputElement>(null);
 
+  // When switching account, re-initialize Settings for the new user
+  useEffect(() => {
+    const curP = loadProfile(userId, user);
+    const curS = loadSettings(userId, user);
+    setP(curP);
+    setS(curS);
+    setSaved({ p: curP, s: curS });
+  }, [userId, user]);
+
   const dirty = JSON.stringify([p, s]) !== JSON.stringify([saved.p, saved.s]);
   const up = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((x) => ({ ...x, [k]: v }));
   const tog = (k: keyof Settings, label: string, description?: string) => <Toggle key={k} checked={s[k] as boolean} onChange={(v) => up(k, v as never)} label={label} description={description} />;
   const save = () => {
     if (!p.name.trim()) return show({ title: "Name can't be empty", tone: "error" });
-    saveProfile(p); saveSettings(s); setSaved({ p, s }); show({ title: "Settings saved", tone: "success" });
+    saveProfile(p, userId);
+    saveSettings(s, userId);
+    if (updateUser) {
+      updateUser({
+        name: p.name,
+        handle: p.handle,
+        bio: p.bio,
+        location: p.location,
+        website: p.website,
+        avatar: p.avatar,
+        cover: p.cover,
+        email: s.email,
+      });
+    }
+    setSaved({ p, s });
+    show({ title: "Settings saved", tone: "success" });
   };
   const discard = () => { setP(saved.p); setS(saved.s); setPwErr(undefined); };
   const pick = (key: "avatar" | "cover") => (e: ChangeEvent<HTMLInputElement>) => {
