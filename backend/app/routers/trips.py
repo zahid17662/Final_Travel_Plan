@@ -12,8 +12,37 @@ from app.schemas.schemas import (
     TripResponse,
     TripUpdate,
 )
+from app.services.collaboration import collab_manager
 
 router = APIRouter(prefix="/trips", tags=["Trips"])
+
+
+def _trip_response_fields(t: dict) -> dict:
+    """Normalizes a `trips` row (however it was fetched) into TripResponse kwargs."""
+    collabs = t["collaborators"]
+    if isinstance(collabs, str):
+        try:
+            collabs = json.loads(collabs)
+        except Exception:
+            collabs = []
+    return {
+        "id": t["id"],
+        "owner_id": t["owner_id"],
+        "title": t["title"],
+        "destination": t["destination"],
+        "dates_str": t["dates_str"],
+        "start_date": t["start_date"],
+        "end_date": t["end_date"],
+        "places_summary": t["places_summary"] or "0 places",
+        "status": t["status"],
+        "privacy": t["privacy"],
+        "photo_url": t["photo_url"],
+        "cover_url": t.get("cover_url", t["photo_url"]),
+        "collaborators": collabs or [],
+        "budget_target": float(t["budget_target"]) if t.get("budget_target") is not None else 0.0,
+        "currency": t.get("currency") or "USD",
+        "created_at": str(t["created_at"]) if t.get("created_at") else None,
+    }
 
 @router.get("", response_model=List[TripResponse])
 def get_user_trips(
@@ -30,7 +59,8 @@ def get_user_trips(
         # Fetch trips owned by user OR where user is a member
         query = """
             SELECT DISTINCT t.id, t.owner_id, t.title, t.destination, t.dates_str, t.start_date, t.end_date,
-                   t.places_summary, t.status, t.privacy, t.photo_url, t.cover_url, t.collaborators, t.created_at
+                   t.places_summary, t.status, t.privacy, t.photo_url, t.cover_url, t.collaborators,
+                   t.budget_target, t.currency, t.created_at
             FROM trips t
             LEFT JOIN trip_members tm ON t.id = tm.trip_id
             WHERE t.owner_id = %s OR tm.user_id = %s
@@ -103,33 +133,7 @@ def get_user_trips(
             cur.execute(query, tuple(params))
             trips = cur.fetchall()
 
-    result = []
-    for t in trips:
-        collabs = t["collaborators"]
-        if isinstance(collabs, str):
-            try:
-                collabs = json.loads(collabs)
-            except Exception:
-                collabs = []
-        result.append(
-            TripResponse(
-                id=t["id"],
-                owner_id=t["owner_id"],
-                title=t["title"],
-                destination=t["destination"],
-                dates_str=t["dates_str"],
-                start_date=t["start_date"],
-                end_date=t["end_date"],
-                places_summary=t["places_summary"] or "0 places",
-                status=t["status"],
-                privacy=t["privacy"],
-                photo_url=t["photo_url"],
-                cover_url=t.get("cover_url", t["photo_url"]),
-                collaborators=collabs or [],
-                created_at=str(t["created_at"]) if t["created_at"] else None,
-            )
-        )
-    return result
+    return [TripResponse(**_trip_response_fields(t)) for t in trips]
 
 
 @router.post("", response_model=TripResponse, status_code=status.HTTP_201_CREATED)
@@ -146,9 +150,9 @@ def create_trip(
     with db.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO trips (id, owner_id, title, destination, dates_str, start_date, end_date, places_summary, status, privacy, photo_url, cover_url, collaborators)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            RETURNING id, owner_id, title, destination, dates_str, start_date, end_date, places_summary, status, privacy, photo_url, cover_url, collaborators, created_at
+            INSERT INTO trips (id, owner_id, title, destination, dates_str, start_date, end_date, places_summary, status, privacy, photo_url, cover_url, collaborators, budget_target, currency)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING id, owner_id, title, destination, dates_str, start_date, end_date, places_summary, status, privacy, photo_url, cover_url, collaborators, budget_target, currency, created_at
             """,
             (
                 trip_id,
@@ -164,6 +168,8 @@ def create_trip(
                 photo,
                 photo,
                 json.dumps(collaborators),
+                payload.budget_target or 0,
+                payload.currency or "USD",
             ),
         )
         t = cur.fetchone()
@@ -175,22 +181,7 @@ def create_trip(
         )
         db.commit()
 
-    return TripResponse(
-        id=t["id"],
-        owner_id=t["owner_id"],
-        title=t["title"],
-        destination=t["destination"],
-        dates_str=t["dates_str"],
-        start_date=t["start_date"],
-        end_date=t["end_date"],
-        places_summary=t["places_summary"] or "0 places",
-        status=t["status"],
-        privacy=t["privacy"],
-        photo_url=t["photo_url"],
-        cover_url=t.get("cover_url", t["photo_url"]),
-        collaborators=collaborators,
-        created_at=str(t["created_at"]),
-    )
+    return TripResponse(**_trip_response_fields(t))
 
 
 @router.get("/{trip_id}", response_model=TripResponse)
@@ -203,7 +194,7 @@ def get_trip(
         cur.execute(
             """
             SELECT id, owner_id, title, destination, dates_str, start_date, end_date, places_summary,
-                   status, privacy, photo_url, cover_url, collaborators, created_at
+                   status, privacy, photo_url, cover_url, collaborators, budget_target, currency, created_at
             FROM trips
             WHERE id = %s
             """,
@@ -213,33 +204,11 @@ def get_trip(
         if not t:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Trip not found.")
 
-    collabs = t["collaborators"]
-    if isinstance(collabs, str):
-        try:
-            collabs = json.loads(collabs)
-        except Exception:
-            collabs = []
-
-    return TripResponse(
-        id=t["id"],
-        owner_id=t["owner_id"],
-        title=t["title"],
-        destination=t["destination"],
-        dates_str=t["dates_str"],
-        start_date=t["start_date"],
-        end_date=t["end_date"],
-        places_summary=t["places_summary"] or "0 places",
-        status=t["status"],
-        privacy=t["privacy"],
-        photo_url=t["photo_url"],
-        cover_url=t.get("cover_url", t["photo_url"]),
-        collaborators=collabs or [],
-        created_at=str(t["created_at"]) if t["created_at"] else None,
-    )
+    return TripResponse(**_trip_response_fields(t))
 
 
 @router.put("/{trip_id}", response_model=TripResponse)
-def update_trip(
+async def update_trip(
     trip_id: str,
     payload: TripUpdate,
     user_context: dict = Depends(require_trip_role("editor")),
@@ -272,36 +241,27 @@ def update_trip(
             UPDATE trips
             SET {', '.join(updates)}
             WHERE id = %s
-            RETURNING id, owner_id, title, destination, dates_str, start_date, end_date, places_summary, status, privacy, photo_url, cover_url, collaborators, created_at
+            RETURNING id, owner_id, title, destination, dates_str, start_date, end_date, places_summary, status, privacy, photo_url, cover_url, collaborators, budget_target, currency, created_at
             """,
             tuple(params),
         )
         t = cur.fetchone()
         db.commit()
 
-    collabs = t["collaborators"]
-    if isinstance(collabs, str):
-        try:
-            collabs = json.loads(collabs)
-        except Exception:
-            collabs = []
+    resp = TripResponse(**_trip_response_fields(t))
 
-    return TripResponse(
-        id=t["id"],
-        owner_id=t["owner_id"],
-        title=t["title"],
-        destination=t["destination"],
-        dates_str=t["dates_str"],
-        start_date=t["start_date"],
-        end_date=t["end_date"],
-        places_summary=t["places_summary"] or "0 places",
-        status=t["status"],
-        privacy=t["privacy"],
-        photo_url=t["photo_url"],
-        cover_url=t.get("cover_url", t["photo_url"]),
-        collaborators=collabs or [],
-        created_at=str(t["created_at"]) if t["created_at"] else None,
+    # Real-time WebSocket broadcast: lets the Budget pane and every other connected
+    # client pick up title/budget/currency/privacy edits without a page refresh.
+    await collab_manager.broadcast(
+        trip_id,
+        {
+            "type": "trip_updated",
+            "trip": resp.model_dump(),
+            "actor": user_context.get("name", "Someone"),
+        },
     )
+
+    return resp
 
 
 @router.delete("/{trip_id}", status_code=status.HTTP_204_NO_CONTENT)

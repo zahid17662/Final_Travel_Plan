@@ -141,6 +141,11 @@ export const expensesApi = {
       method: "POST",
       body: JSON.stringify(expense),
     }),
+  update: (tripId: string, expenseId: string, patch: any) =>
+    request<any>(`/trips/${tripId}/expenses/${expenseId}`, {
+      method: "PUT",
+      body: JSON.stringify(patch),
+    }),
   delete: (tripId: string, expenseId: string) =>
     request<void>(`/trips/${tripId}/expenses/${expenseId}`, { method: "DELETE" }),
 
@@ -160,6 +165,11 @@ export const reservationsApi = {
     request<any>(`/trips/${tripId}/reservations`, {
       method: "POST",
       body: JSON.stringify(res),
+    }),
+  update: (tripId: string, resId: string, patch: any) =>
+    request<any>(`/trips/${tripId}/reservations/${resId}`, {
+      method: "PUT",
+      body: JSON.stringify(patch),
     }),
   delete: (tripId: string, resId: string) =>
     request<void>(`/trips/${tripId}/reservations/${resId}`, { method: "DELETE" }),

@@ -45,6 +45,8 @@ class TripCreate(BaseModel):
     photo_url: Optional[str] = "photo-1507525428034-b723cf961d3e"
     cover_url: Optional[str] = "photo-1507525428034-b723cf961d3e"
     collaborators: Optional[List[str]] = []
+    budget_target: Optional[float] = Field(default=0, ge=0)
+    currency: Optional[str] = Field(default="USD", min_length=3, max_length=3)
 
 class TripUpdate(BaseModel):
     title: Optional[SafeStr] = None
@@ -58,6 +60,8 @@ class TripUpdate(BaseModel):
     photo_url: Optional[str] = None
     cover_url: Optional[str] = None
     collaborators: Optional[List[str]] = None
+    budget_target: Optional[float] = Field(default=None, ge=0)
+    currency: Optional[str] = Field(default=None, min_length=3, max_length=3)
 
 class TripMemberCreate(BaseModel):
     email_or_handle: str
@@ -86,6 +90,8 @@ class TripResponse(BaseModel):
     photo_url: str
     cover_url: Optional[str] = None
     collaborators: List[Any] = []
+    budget_target: float = 0
+    currency: str = "USD"
     created_at: Optional[Any] = None
 
 # ----------------- Day & Places Schemas -----------------
@@ -175,6 +181,13 @@ class ExpenseCreate(BaseModel):
     date: Optional[str] = None
     splits: Optional[List[ExpenseSplitItem]] = None
 
+class ExpenseUpdate(BaseModel):
+    amount: Optional[float] = Field(default=None, gt=0)
+    category: Optional[str] = None
+    paid_by: Optional[str] = None
+    description: Optional[SafeStr] = None
+    date: Optional[str] = None
+
 class ExpenseResponse(BaseModel):
     id: str
     trip_id: str
@@ -199,6 +212,15 @@ class ReservationCreate(BaseModel):
     starts_at: Optional[str] = None
     file_url: Optional[str] = None
     cost: Optional[float] = 0.0
+    notes: Optional[SafeStr] = None
+
+class ReservationUpdate(BaseModel):
+    type: Optional[str] = None
+    title: Optional[SafeStr] = None
+    confirmation_no: Optional[SafeStr] = None
+    starts_at: Optional[str] = None
+    file_url: Optional[str] = None
+    cost: Optional[float] = None
     notes: Optional[SafeStr] = None
 
 class ReservationResponse(BaseModel):

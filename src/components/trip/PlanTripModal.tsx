@@ -175,24 +175,53 @@ function Inner({ onClose, initial }: { onClose: () => void; initial?: Place }) {
     setEmails((l) => [...l, v]); setEmail(""); setEmailErr(undefined);
   };
 
-  const start = () => {
+  const start = async () => {
     setSubmitted(true);
     if (errorCount) return;
     const first = destinations.find((d) => d.name === dests[0].name || d.country === dests[0].sub);
-    const id = `trip-${Date.now()}`;
     const authorName = user?.name || "Me";
+    const title = `Trip to ${dests[0].name}${dests.length > 1 ? ` + ${dests.length - 1} more` : ""}`;
+    const destination = dests.map((d) => d.name).join(", ");
+    const photo = first?.photo ?? "photo-1507525428034-b723cf961d3e";
+    const status = noDates ? "draft" : "upcoming";
+    const startDate = noDates ? undefined : range.start?.toISOString().slice(0, 10);
+    const endDate = noDates ? undefined : range.end?.toISOString().slice(0, 10);
+
+    // Try the real backend first so the itinerary/budget/etc. the planner shows next is
+    // actually persisted (see TripPlanner.tsx's hydration effect). Falls back to the
+    // existing local-only trip when the API is unreachable (offline/demo use).
+    let id = `trip-${Date.now()}`;
+    try {
+      const created = await tripsApi.create({
+        title,
+        destination,
+        dates_str: noDates ? "Dates not set" : formatRange(range),
+        start_date: startDate,
+        end_date: endDate,
+        places_summary: mode === "ai" ? "AI draft" : "0 places",
+        status,
+        privacy,
+        photo_url: photo,
+        cover_url: photo,
+        collaborators: emails,
+      });
+      id = created.id;
+    } catch {
+      // offline/backend unreachable -- the local-only trip below still works as before.
+    }
+
     saveTrip(
       {
         id,
         userId: user?.id,
-        title: `Trip to ${dests[0].name}${dests.length > 1 ? ` + ${dests.length - 1} more` : ""}`,
+        title,
         dates: noDates ? "Dates not set" : formatRange(range),
         places: mode === "ai" ? "AI draft" : "0 places",
-        destination: dests.map((d) => d.name).join(", "),
-        photo: first?.photo ?? "photo-1507525428034-b723cf961d3e",
-        status: noDates ? "draft" : "upcoming",
+        destination,
+        photo,
+        status,
         privacy,
-        start: noDates ? undefined : range.start?.toISOString().slice(0, 10),
+        start: startDate,
         collaborators: [authorName, ...emails],
       },
       user?.id

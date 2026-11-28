@@ -339,7 +339,9 @@ async def optimize_day_route(
     if not rows:
         raise HTTPException(status_code=400, detail="No places found in this day to optimize.")
 
-    places_dicts = [dict(r) for r in rows]
+    # `cost` is NUMERIC in Postgres -> psycopg hands back Decimal, which the JSON response
+    # below cannot serialize; normalize before it flows into optimize_places_route's output.
+    places_dicts = [{**dict(r), "cost": float(r["cost"] or 0.0)} for r in rows]
     result = optimize_places_route(places_dicts)
 
     # Persist the newly optimized fractional positions

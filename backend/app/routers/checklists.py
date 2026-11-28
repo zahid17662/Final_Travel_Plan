@@ -5,6 +5,7 @@ from app.core.dependencies import require_trip_role
 from app.core.security import generate_id
 from app.db.session import get_db
 from app.schemas.schemas import ChecklistItemCreate, ChecklistItemResponse, ChecklistItemUpdate
+from app.services.collaboration import collab_manager
 
 router = APIRouter(prefix="/trips/{trip_id}/checklists", tags=["Checklists"])
 
@@ -39,8 +40,19 @@ def get_trip_checklist_items(
     ]
 
 
+def _checklist_response(row) -> ChecklistItemResponse:
+    return ChecklistItemResponse(
+        id=row["id"],
+        trip_id=row["trip_id"],
+        text=row["text"],
+        group=row["group"] or "General",
+        done=bool(row["done"]),
+        assigned_to=row["assigned_to"],
+    )
+
+
 @router.post("", response_model=ChecklistItemResponse, status_code=status.HTTP_201_CREATED)
-def create_trip_checklist_item(
+async def create_trip_checklist_item(
     trip_id: str,
     payload: ChecklistItemCreate,
     user_context: dict = Depends(require_trip_role("editor")),
@@ -59,18 +71,16 @@ def create_trip_checklist_item(
         row = cur.fetchone()
         db.commit()
 
-    return ChecklistItemResponse(
-        id=row["id"],
-        trip_id=row["trip_id"],
-        text=row["text"],
-        group=row["group"] or "General",
-        done=bool(row["done"]),
-        assigned_to=row["assigned_to"],
+    resp = _checklist_response(row)
+    await collab_manager.broadcast(
+        trip_id,
+        {"type": "checklist_item_added", "item": resp.model_dump(), "actor": user_context.get("name", "Someone")},
     )
+    return resp
 
 
 @router.put("/{item_id}", response_model=ChecklistItemResponse)
-def update_trip_checklist_item(
+async def update_trip_checklist_item(
     trip_id: str,
     item_id: str,
     payload: ChecklistItemUpdate,
@@ -106,18 +116,16 @@ def update_trip_checklist_item(
             raise HTTPException(status_code=404, detail="Checklist item not found.")
         db.commit()
 
-    return ChecklistItemResponse(
-        id=row["id"],
-        trip_id=row["trip_id"],
-        text=row["text"],
-        group=row["group"] or "General",
-        done=bool(row["done"]),
-        assigned_to=row["assigned_to"],
+    resp = _checklist_response(row)
+    await collab_manager.broadcast(
+        trip_id,
+        {"type": "checklist_item_updated", "item": resp.model_dump(), "actor": user_context.get("name", "Someone")},
     )
+    return resp
 
 
 @router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_trip_checklist_item(
+async def delete_trip_checklist_item(
     trip_id: str,
     item_id: str,
     user_context: dict = Depends(require_trip_role("editor")),
@@ -126,4 +134,9 @@ def delete_trip_checklist_item(
     with db.cursor() as cur:
         cur.execute("DELETE FROM checklist_items WHERE id = %s AND trip_id = %s", (item_id, trip_id))
         db.commit()
+
+    await collab_manager.broadcast(
+        trip_id,
+        {"type": "checklist_item_deleted", "item_id": item_id, "actor": user_context.get("name", "Someone")},
+    )
     return None

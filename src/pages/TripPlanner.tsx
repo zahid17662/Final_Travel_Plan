@@ -23,6 +23,12 @@ import { hashPos, nearbyIdeas, seedDoc, uid } from "./planner/seed";
 import type { Doc, Place } from "./planner/seed";
 import { useHistory } from "./planner/useHistory";
 import { useLiveCollab } from "./planner/useLiveCollab";
+import { DayRegistry, placeFromBackend } from "./planner/sync/backendAdapter";
+import { applyOp, diffDoc, reconcileId, revertOp } from "./planner/sync/docOps";
+import { loadDocFromBackend } from "./planner/sync/loadDoc";
+import { persistOp } from "./planner/sync/persistOps";
+import { backendEventToOp } from "./planner/sync/remoteEvents";
+import { placesApi } from "../services/api";
 
 // Wanderlog Components & Modals
 import { AiAssistantModal } from "../components/wanderlog/AiAssistantModal";
@@ -52,15 +58,104 @@ function Planner({ initial }: { initial: Trip }) {
   const userId = user?.id;
   const [trip, setTrip] = useState(initial);
   const key = `tp_plan_${trip.id}`;
-  const { doc, set, undo, redo, canUndo, canRedo } = useHistory<Doc>(() => {
+  const { doc, set: historySet, undo, redo, canUndo, canRedo } = useHistory<Doc>(() => {
     try { const raw = localStorage.getItem(key); if (raw) return JSON.parse(raw) as Doc; } catch { /* ignore */ }
     return { ...seedDoc(initial) };
   });
+  // Local cache stays an OFFLINE-READ fallback only; the backend (when reachable) is the
+  // source of truth -- see the hydration effect below.
   useEffect(() => { try { localStorage.setItem(key, JSON.stringify(doc)); } catch { /* ignore */ } }, [doc, key]);
 
   const updateTrip = useCallback((patch: Partial<Trip>) => {
     setTrip((t) => { const n = { ...t, ...patch }; persistTrips(loadTrips(userId).map((x) => (x.id === n.id ? n : x)), userId); return n; });
   }, [userId]);
+
+  // ---------------- Backend sync ----------------
+  // backendReadyRef guards against persisting/diffing against the seed doc before the real
+  // data has loaded (or on a trip the backend doesn't know about, e.g. an offline/demo trip):
+  // only once hydration succeeds does every `set(...)` call below start pushing to the API.
+  const dayRegistryRef = useRef(new DayRegistry());
+  const knownServerIdsRef = useRef<Set<string>>(new Set());
+  const backendReadyRef = useRef(false);
+  const persistQueueRef = useRef<Promise<void>>(Promise.resolve());
+  // Tracks the last doc value the sync effect below has already diffed, so that effect (not
+  // the state-updater passed to historySet) is the one and only place side effects happen.
+  // React may invoke a state updater function more than once per commit (StrictMode's
+  // double-invoke in development, among other cases), and a state updater must stay pure --
+  // scheduling network calls from inside one fired the same "add a place" twice in testing.
+  const lastSyncedDocRef = useRef(doc);
+
+  useEffect(() => {
+    let cancelled = false;
+    backendReadyRef.current = false;
+    (async () => {
+      const hydrated = await loadDocFromBackend(trip.id, doc);
+      if (cancelled || !hydrated) return;
+      dayRegistryRef.current = hydrated.registry;
+      knownServerIdsRef.current = hydrated.knownIds;
+      // Marked as already-synced *before* backendReadyRef flips on, so the sync effect's
+      // diff against this hydration swap is a no-op instead of re-creating everything.
+      lastSyncedDocRef.current = hydrated.doc;
+      historySet(() => hydrated.doc);
+      backendReadyRef.current = true;
+    })();
+    return () => { cancelled = true; };
+    // Re-hydrates only when switching trips; `doc` here is intentionally the seed snapshot
+    // captured at mount, not a reactive dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trip.id]);
+
+  // Applies a correction (revert-on-failure / id-reconciliation) that must NOT be re-diffed
+  // and re-persisted by the sync effect above -- it records the result as already-synced
+  // inside the same updater that produces it, since historySet's functional update is the
+  // only place that sees the doc value this correction actually lands on.
+  const applyCorrection = useCallback((fn: (d: Doc) => Doc) => {
+    historySet((d) => {
+      const updated = fn(d);
+      lastSyncedDocRef.current = updated;
+      return updated;
+    });
+  }, [historySet]);
+
+  const runSyncBatch = useCallback(async (ops: ReturnType<typeof diffDoc>, prevDoc: Doc, nextDoc: Doc) => {
+    for (const op of ops) {
+      const result = await persistOp(trip.id, op, nextDoc, dayRegistryRef.current, knownServerIdsRef.current);
+      if (!result.ok) {
+        show({ title: "Couldn't save a change", description: result.error, tone: "error" });
+        const reverted = revertOp(op, prevDoc);
+        if (reverted) applyCorrection((d) => applyOp(d, reverted));
+      } else if (result.idChange) {
+        applyCorrection((d) => reconcileId(d, result.idChange!.from, result.idChange!.to));
+      }
+    }
+  }, [trip.id, show, applyCorrection]);
+
+  useEffect(() => {
+    const prevDoc = lastSyncedDocRef.current;
+    lastSyncedDocRef.current = doc;
+    if (prevDoc === doc || !backendReadyRef.current) return;
+    const ops = diffDoc(prevDoc, doc);
+    if (ops.length === 0) return;
+    persistQueueRef.current = persistQueueRef.current.then(() => runSyncBatch(ops, prevDoc, doc));
+  }, [doc, runSyncBatch]);
+
+  const set = historySet;
+
+  // Backend route optimizer (nearest-neighbor over real lat/lng, positions persisted
+  // server-side). Returns null when the day isn't backed yet or the call fails, so the
+  // caller (Itinerary's "Optimize route" button) falls back to the local heuristic.
+  const optimizeRouteRemote = useCallback(async (dayNumber: number, localItems: Place[]): Promise<Place[] | null> => {
+    if (!backendReadyRef.current) return null;
+    const dayId = dayRegistryRef.current.idFor(dayNumber);
+    if (!dayId) return null;
+    try {
+      const result = await placesApi.optimizeRoute(trip.id, dayId);
+      const byId = new Map(localItems.map((p) => [p.id, p]));
+      return result.places.map((p: any) => placeFromBackend(p, dayNumber, byId.get(p.id)));
+    } catch {
+      return null;
+    }
+  }, [trip.id]);
 
   const [tab, setTab] = useState("overview");
   const [mobile, setMobile] = useState<"list" | "map">("list");
@@ -111,6 +206,28 @@ function Planner({ initial }: { initial: Trip }) {
     tripId: trip.id,
     userName: user?.name || currentUser.name,
     onEvent: (event) => {
+      // Broadcasts fire for the REST-caller's own other tabs too, and every DocOp here sets
+      // absolute values, so re-applying one this tab already has is always a harmless no-op.
+      if (backendReadyRef.current) {
+        const mapped = backendEventToOp(event, dayRegistryRef.current);
+        if (mapped) {
+          const ops = Array.isArray(mapped) ? mapped : [mapped];
+          applyCorrection((d) => ops.reduce((acc, op) => applyOp(acc, op), d));
+          const known = knownServerIdsRef.current;
+          for (const op of ops) {
+            switch (op.kind) {
+              case "place/upsert": known.add(op.place.id); break;
+              case "place/delete": known.delete(op.id); break;
+              case "expense/upsert": known.add(op.expense.id); break;
+              case "expense/delete": known.delete(op.id); break;
+              case "reservation/upsert": known.add(op.reservation.id); break;
+              case "reservation/delete": known.delete(op.id); break;
+              case "checklist/upsert": known.add(op.item.id); break;
+              case "checklist/delete": known.delete(op.id); break;
+            }
+          }
+        }
+      }
       if (event.type === "place_added" && event.place) {
         show({ title: "Live Sync", description: `${event.actor || "Collaborator"} added ${event.place.name}`, tone: "info" });
       } else if (event.type === "route_optimized") {
@@ -185,7 +302,7 @@ function Planner({ initial }: { initial: Trip }) {
   const common = { doc, set, selectedId, onSelect: select, onHover: setHoverId, onAdd: (n: string) => addPlace(n) };
   const pane = {
     overview: <Overview {...common} onSeeReservations={() => changeTab("reservations")} />,
-    itinerary: <Itinerary doc={doc} set={set} start={trip.start} city={(trip.destination || "").split(",")[0]} selectedId={selectedId} onSelect={select} onHover={setHoverId} />,
+    itinerary: <Itinerary doc={doc} set={set} start={trip.start} city={(trip.destination || "").split(",")[0]} selectedId={selectedId} onSelect={select} onHover={setHoverId} optimizeRouteRemote={optimizeRouteRemote} />,
     reservations: <Reservations doc={doc} set={set} tripId={trip.id} />,
     budget: <Budget doc={doc} set={set} travelers={travelers} />,
     notes: <Notes doc={doc} set={set} />,

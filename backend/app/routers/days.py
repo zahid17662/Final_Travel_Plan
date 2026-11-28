@@ -5,6 +5,7 @@ from app.core.dependencies import require_trip_role
 from app.core.security import generate_id
 from app.db.session import get_db
 from app.schemas.schemas import DayCreate, DayResponse, DayUpdate
+from app.services.collaboration import collab_manager
 
 router = APIRouter(prefix="/trips/{trip_id}/days", tags=["Days & Itinerary"])
 
@@ -30,7 +31,7 @@ def get_trip_days(
 
 
 @router.post("", response_model=DayResponse, status_code=status.HTTP_201_CREATED)
-def create_trip_day(
+async def create_trip_day(
     trip_id: str,
     payload: DayCreate,
     user_context: dict = Depends(require_trip_role("editor")),
@@ -51,11 +52,16 @@ def create_trip_day(
         d = cur.fetchone()
         db.commit()
 
-    return DayResponse(**d)
+    resp = DayResponse(**d)
+    await collab_manager.broadcast(
+        trip_id,
+        {"type": "day_added", "day": resp.model_dump(), "actor": user_context.get("name", "Someone")},
+    )
+    return resp
 
 
 @router.put("/{day_id}", response_model=DayResponse)
-def update_trip_day(
+async def update_trip_day(
     trip_id: str,
     day_id: str,
     payload: DayUpdate,
@@ -88,11 +94,16 @@ def update_trip_day(
             raise HTTPException(status_code=404, detail="Day not found.")
         db.commit()
 
-    return DayResponse(**d)
+    resp = DayResponse(**d)
+    await collab_manager.broadcast(
+        trip_id,
+        {"type": "day_updated", "day": resp.model_dump(), "actor": user_context.get("name", "Someone")},
+    )
+    return resp
 
 
 @router.delete("/{day_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_trip_day(
+async def delete_trip_day(
     trip_id: str,
     day_id: str,
     user_context: dict = Depends(require_trip_role("editor")),
@@ -101,4 +112,9 @@ def delete_trip_day(
     with db.cursor() as cur:
         cur.execute("DELETE FROM days WHERE id = %s AND trip_id = %s", (day_id, trip_id))
         db.commit()
+
+    await collab_manager.broadcast(
+        trip_id,
+        {"type": "day_deleted", "day_id": day_id, "actor": user_context.get("name", "Someone")},
+    )
     return None

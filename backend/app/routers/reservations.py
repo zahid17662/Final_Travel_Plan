@@ -4,7 +4,8 @@ import psycopg
 from app.core.dependencies import require_trip_role
 from app.core.security import generate_id
 from app.db.session import get_db
-from app.schemas.schemas import ReservationCreate, ReservationResponse
+from app.schemas.schemas import ReservationCreate, ReservationResponse, ReservationUpdate
+from app.services.collaboration import collab_manager
 
 router = APIRouter(prefix="/trips/{trip_id}/reservations", tags=["Reservations"])
 
@@ -43,8 +44,23 @@ def get_trip_reservations(
     ]
 
 
+def _reservation_response(row) -> ReservationResponse:
+    return ReservationResponse(
+        id=row["id"],
+        trip_id=row["trip_id"],
+        type=row["type"],
+        title=row["title"],
+        confirmation_no=row["confirmation_no"],
+        starts_at=row["starts_at"],
+        file_url=row["file_url"],
+        cost=float(row["cost"] or 0.0),
+        notes=row["notes"],
+        created_at=str(row["created_at"]) if row["created_at"] else None,
+    )
+
+
 @router.post("", response_model=ReservationResponse, status_code=status.HTTP_201_CREATED)
-def create_trip_reservation(
+async def create_trip_reservation(
     trip_id: str,
     payload: ReservationCreate,
     user_context: dict = Depends(require_trip_role("editor")),
@@ -73,22 +89,58 @@ def create_trip_reservation(
         row = cur.fetchone()
         db.commit()
 
-    return ReservationResponse(
-        id=row["id"],
-        trip_id=row["trip_id"],
-        type=row["type"],
-        title=row["title"],
-        confirmation_no=row["confirmation_no"],
-        starts_at=row["starts_at"],
-        file_url=row["file_url"],
-        cost=float(row["cost"] or 0.0),
-        notes=row["notes"],
-        created_at=str(row["created_at"]),
+    resp = _reservation_response(row)
+    await collab_manager.broadcast(
+        trip_id,
+        {"type": "reservation_added", "reservation": resp.model_dump(), "actor": user_context.get("name", "Someone")},
     )
+    return resp
+
+
+@router.put("/{res_id}", response_model=ReservationResponse)
+async def update_trip_reservation(
+    trip_id: str,
+    res_id: str,
+    payload: ReservationUpdate,
+    user_context: dict = Depends(require_trip_role("editor")),
+    db: psycopg.Connection = Depends(get_db),
+):
+    updates = []
+    params = []
+    for field, val in payload.model_dump(exclude_unset=True).items():
+        if val is not None:
+            updates.append(f"{field} = %s")
+            params.append(val)
+
+    if not updates:
+        raise HTTPException(status_code=400, detail="No fields provided.")
+
+    params.extend([res_id, trip_id])
+    with db.cursor() as cur:
+        cur.execute(
+            f"""
+            UPDATE reservations
+            SET {', '.join(updates)}
+            WHERE id = %s AND trip_id = %s
+            RETURNING id, trip_id, type, title, confirmation_no, starts_at, file_url, cost, notes, created_at
+            """,
+            tuple(params),
+        )
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Reservation not found.")
+        db.commit()
+
+    resp = _reservation_response(row)
+    await collab_manager.broadcast(
+        trip_id,
+        {"type": "reservation_updated", "reservation": resp.model_dump(), "actor": user_context.get("name", "Someone")},
+    )
+    return resp
 
 
 @router.delete("/{res_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_trip_reservation(
+async def delete_trip_reservation(
     trip_id: str,
     res_id: str,
     user_context: dict = Depends(require_trip_role("editor")),
@@ -97,4 +149,9 @@ def delete_trip_reservation(
     with db.cursor() as cur:
         cur.execute("DELETE FROM reservations WHERE id = %s AND trip_id = %s", (res_id, trip_id))
         db.commit()
+
+    await collab_manager.broadcast(
+        trip_id,
+        {"type": "reservation_deleted", "reservation_id": res_id, "actor": user_context.get("name", "Someone")},
+    )
     return None

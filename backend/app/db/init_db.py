@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS trips (
 
 ALTER TABLE trips ADD COLUMN IF NOT EXISTS cover_url TEXT DEFAULT 'photo-1507525428034-b723cf961d3e';
 ALTER TABLE trips ADD COLUMN IF NOT EXISTS end_date VARCHAR(20);
+ALTER TABLE trips ADD COLUMN IF NOT EXISTS budget_target NUMERIC(12, 2) NOT NULL DEFAULT 0;
+ALTER TABLE trips ADD COLUMN IF NOT EXISTS currency VARCHAR(3) NOT NULL DEFAULT 'USD';
 
 -- 3. Trip Members Table (Permission & Roles: owner, editor, viewer)
 CREATE TABLE IF NOT EXISTS trip_members (
@@ -154,6 +156,13 @@ CREATE TABLE IF NOT EXISTS checklist_items (
     is_completed BOOLEAN DEFAULT FALSE,
     assigned_to VARCHAR(100)
 );
+-- A table created before `text`/"group"/`done` existed (older `title`/`is_completed` shape)
+-- never gets them from CREATE TABLE IF NOT EXISTS above, which no-ops on an existing table.
+ALTER TABLE checklist_items ADD COLUMN IF NOT EXISTS text VARCHAR(255);
+ALTER TABLE checklist_items ADD COLUMN IF NOT EXISTS "group" VARCHAR(50) DEFAULT 'General';
+ALTER TABLE checklist_items ADD COLUMN IF NOT EXISTS done BOOLEAN DEFAULT FALSE;
+UPDATE checklist_items SET text = title WHERE text IS NULL AND title IS NOT NULL;
+UPDATE checklist_items SET done = is_completed WHERE done IS NULL AND is_completed IS NOT NULL;
 
 -- 12. Guides Table
 CREATE TABLE IF NOT EXISTS guides (

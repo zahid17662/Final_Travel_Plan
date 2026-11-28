@@ -107,8 +107,10 @@ function PlaceCard(c: CardProps) {
   );
 }
 
-export default function Itinerary({ doc, set, start, city, selectedId, onSelect, onHover }: {
+export default function Itinerary({ doc, set, start, city, selectedId, onSelect, onHover, optimizeRouteRemote }: {
   doc: Doc; set: Set; start?: string; city: string; selectedId?: string; onSelect: (id?: string) => void; onHover: (id?: string) => void;
+  /** Tries the backend's real route optimizer first; returns null to fall back to the local heuristic below. */
+  optimizeRouteRemote?: (day: number, items: Place[]) => Promise<Place[] | null>;
 }) {
   const { show } = useToast();
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
@@ -144,8 +146,19 @@ export default function Itinerary({ doc, set, start, city, selectedId, onSelect,
     const name = (dayInputs[day] ?? "").trim(); if (!name) return;
     addTo({ name, category: "Attraction", ...hashPos(name) }, day); setDayInputs((m) => ({ ...m, [day]: "" }));
   };
-  const optimize = (day: number) => {
-    const items = doc.places.filter((p) => p.day === day); const next = optimizeOrder(items);
+  const optimize = async (day: number) => {
+    const items = doc.places.filter((p) => p.day === day);
+
+    if (optimizeRouteRemote) {
+      const remote = await optimizeRouteRemote(day, items);
+      if (remote) {
+        set((d) => ({ ...d, places: normalize([...d.places.filter((p) => p.day !== day), ...remote]) }));
+        show({ title: `Day ${day} route optimized`, tone: "success" });
+        return;
+      }
+    }
+
+    const next = optimizeOrder(items);
     const saved = pathLength(items) - pathLength(next);
     if (saved < 0.05) { show({ title: `Day ${day} is already efficient`, description: "No shorter route found." }); return; }
     set((d) => ({ ...d, places: normalize([...d.places.filter((p) => p.day !== day), ...next]) }));
