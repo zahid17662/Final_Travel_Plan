@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 import net from 'node:net'
 
-import siteConfiguration from './.figma/make/site.json' with { type: 'json' }
+import siteConfiguration from '../.figma/make/site.json' with { type: 'json' }
 
 // Track whether FastAPI backend on port 8000 is active
 let isBackendRunning = false

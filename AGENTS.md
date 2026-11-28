@@ -11,14 +11,18 @@ A Vite development server is **already running** on `$PORT` (default 8443). You 
 
 ## Project Structure
 
+This is a mono-repo: the frontend lives in `client/`, the FastAPI backend in `server/`. The root `package.json` only delegates npm scripts into the `client` workspace (`npm run dev` etc. still work unchanged from the repo root).
+
 This is the canonical project structure. Start with task-relevant files below. Only follow imports or inspect other files when required, when a documented path is missing, or when the repository contradicts this guide.
 
-- `src/main.tsx` - React entrypoint; imports `src/index.css` and mounts `src/App.tsx` into the `#root` element
-- `src/App.tsx` - Primary application component and the usual starting point for UI work
-- `src/index.css` - Global CSS entrypoint and Tailwind CSS v4 import
-- `index.html` - Vite HTML shell containing the `#root` element and loading `src/main.tsx`
-- `package.json` - Project dependencies and the Vite build, development, preview, and formatting scripts
-- `vite.config.ts` - Vite configuration with React, Tailwind CSS v4, and Figma Make plugins plus the `@` alias for `src`
+- `client/src/main.tsx` - React entrypoint; imports `src/index.css` and mounts `src/App.tsx` into the `#root` element
+- `client/src/App.tsx` - Primary application component and the usual starting point for UI work
+- `client/src/index.css` - Global CSS entrypoint and Tailwind CSS v4 import
+- `client/index.html` - Vite HTML shell containing the `#root` element and loading `src/main.tsx`
+- `client/package.json` - Frontend dependencies and the Vite build, development, preview, formatting and test scripts
+- `client/vite.config.ts` - Vite configuration with React, Tailwind CSS v4, and Figma Make plugins plus the `@` alias for `src`
+- `package.json` (repo root) - Workspace delegator (`"workspaces": ["client"]`); run scripts from here or from `client/` directly
+- `server/` - FastAPI backend (see `server/app/main.py`); run from `server/` per `DEPLOYMENT.md`
 - `.mise.toml` - Toolchain versions for Node.js and pnpm
 
 ## Dependencies

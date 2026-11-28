@@ -4,8 +4,8 @@ React 19 + TypeScript + Tailwind CSS v4 (Vite) frontend · FastAPI + Neon Postgr
 
 | Part | Folder | Dev URL |
 |---|---|---|
-| Frontend (SPA, hash routing) | repo root | http://localhost:8443 |
-| Backend API | `backend/` | http://localhost:8000 (docs at `/docs`) |
+| Frontend (SPA, hash routing) | `client/` | http://localhost:8443 |
+| Backend API | `server/` | http://localhost:8000 (docs at `/docs`) |
 
 ---
 
@@ -16,7 +16,7 @@ React 19 + TypeScript + Tailwind CSS v4 (Vite) frontend · FastAPI + Neon Postgr
 ```bash
 # --- one-time setup -------------------------------------------------------
 npm install                                   # frontend deps
-cd backend
+cd server
 python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env                          # then edit .env (see section 3)
@@ -25,7 +25,7 @@ cd ..
 
 # --- run (two terminals) --------------------------------------------------
 # Terminal 1 – API
-cd backend && python run.py                   # http://localhost:8000
+cd server && python run.py                   # http://localhost:8000
 # Terminal 2 – web app
 npm run dev                                   # http://localhost:8443  (proxies /api and /auth to :8000)
 ```
@@ -36,7 +36,7 @@ Run the quality gates at any time:
 
 ```bash
 npx tsc --noEmit && npm run build             # frontend typecheck + production build
-cd backend && python -m pytest tests          # 46 backend tests; no database needed
+cd server && python -m pytest tests          # 46 backend tests; no database needed
 ```
 
 ---
@@ -52,19 +52,19 @@ Architecture: **Vercel** (static frontend) → **Render / Railway / Docker** (AP
 2. Run the migration once (section 4).
 
 ### 2.2 Backend — Render
-1. New **Web Service** → connect the repo → **Root Directory:** `backend` → **Runtime:** Docker (uses `backend/Dockerfile`).
+1. New **Web Service** → connect the repo → **Root Directory:** `server` → **Runtime:** Docker (uses `server/Dockerfile`).
 2. Set environment variables (section 3). At minimum:
    `ENVIRONMENT=production`, `DATABASE_URL`, `SECRET_KEY`, `ALGORITHM=HS256`, `CORS_ORIGINS=https://<your-vercel-domain>`.
 3. **Health Check Path:** `/health` (returns `503` while the database is unreachable).
 4. Deploy, then run the migration and admin seed (sections 4–5) from the service shell or your machine.
 
 ### 2.3 Backend — Railway
-New project → deploy from repo → set **Root Directory** to `backend`. It builds from the Dockerfile (a `Procfile` is also provided). Add the same variables and set the health check to `/health`.
+New project → deploy from repo → set **Root Directory** to `server`. It builds from the Dockerfile (a `Procfile` is also provided). Add the same variables and set the health check to `/health`.
 
 ### 2.4 Backend — plain Docker
 ```bash
-docker build -t travelplan-api ./backend
-docker run -d -p 8000:8000 --env-file backend/.env -e ENVIRONMENT=production travelplan-api
+docker build -t travelplan-api ./server
+docker run -d -p 8000:8000 --env-file server/.env -e ENVIRONMENT=production travelplan-api
 ```
 The image runs as a non-root user and has a built-in `HEALTHCHECK`.
 
@@ -85,7 +85,7 @@ Then sign up in the UI, create a trip, add a place, reload and confirm it persis
 
 ---
 
-## 3. Environment variable reference (`backend/.env`)
+## 3. Environment variable reference (`server/.env`)
 
 | Variable | Required | Example | Description |
 |---|---|---|---|
@@ -109,7 +109,7 @@ Frontend (build-time, optional): `VITE_WS_URL` — WebSocket base URL, e.g. `wss
 ## 4. Database migration & verification
 
 ```bash
-cd backend
+cd server
 alembic upgrade head          # applies 0001_baseline_schema (idempotent, IF NOT EXISTS)
 alembic current               # should print: 0001 (head)
 ```
@@ -136,7 +136,7 @@ Legacy shortcut (same schema): `python -m app.db.init_db`.
 There is **no default administrator account** and no shared password — by design. Public sign-up always creates a normal `user`. Create the admin once:
 
 ```bash
-cd backend
+cd server
 ADMIN_EMAIL=owner@yourcompany.com ADMIN_PASSWORD='a-long-unique-passphrase' python -m app.db.seed_admin
 # -> Administrator owner@yourcompany.com created.
 ```
@@ -150,4 +150,4 @@ Then open the app → **Login** with those credentials → open **`/#/admin`** (
 - **Cold starts:** Neon autosuspends; the connection pool validates connections (`check_connection`) with a 30 s timeout, so the first request after idle is slow, not failed.
 - **Rotate secrets** by changing the env var and redeploying. Changing `SECRET_KEY` signs everyone out.
 - **Backups:** Neon point-in-time restore — test a restore before launch.
-- **Never commit** `backend/.env` (git-ignored).
+- **Never commit** `server/.env` (git-ignored).

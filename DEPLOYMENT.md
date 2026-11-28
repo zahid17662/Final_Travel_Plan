@@ -51,10 +51,12 @@ FastAPI Backend (Render / Railway / Fly.io)
 
 ## 3. Running Locally
 
+This is a mono-repo: `client/` (React + Vite) and `server/` (FastAPI). A root `package.json` delegates npm scripts into the `client` workspace, so `npm run dev`/`npm run build`/`npm test` from the repo root work the same as before.
+
 ### Backend (FastAPI + Neon PostgreSQL)
 
 ```bash
-cd backend
+cd server
 
 # Install dependencies
 pip install -r requirements.txt
@@ -62,7 +64,7 @@ pip install -r requirements.txt
 # (Optional) Verify or initialize database tables
 python -m app.db.init_db
 
-# Run automated test suite (15 tests)
+# Run automated test suite
 python -m pytest tests
 
 # Start FastAPI development server on port 8000
@@ -72,6 +74,11 @@ python run.py
 - Health Check: [http://localhost:8000/health](http://localhost:8000/health)
 
 ### Frontend (React + Vite)
+
+```bash
+npm install       # installs the client workspace's dependencies too
+npm run dev       # or: cd client && npm run dev
+```
 
 The Vite development server runs on `http://localhost:8443` and automatically proxies `/api` and `/auth` to `http://127.0.0.1:8000`.
 
@@ -84,7 +91,7 @@ The Vite development server runs on `http://localhost:8443` and automatically pr
 
 | Service | Platform | Configuration |
 |---|---|---|
-| **Frontend** | Vercel or Netlify | `vercel.json` rewrite configuration provided. |
-| **Backend** | Render, Railway, or Fly.io | Dockerfile and `Procfile` provided. |
-| **Database** | Neon PostgreSQL | Pooled connection string in `backend/.env`. |
+| **Frontend** | Vercel or Netlify | `vercel.json` (repo root) builds `client/` via npm workspaces. |
+| **Backend** | Render, Railway, or Fly.io | `server/Dockerfile` and `server/Procfile` provided; set Root Directory to `server`. |
+| **Database** | Neon PostgreSQL | Pooled connection string in `server/.env`. |
 | **CI/CD** | GitHub Actions | Automated tests on push configured in `.github/workflows/ci.yml`. |
