@@ -11,8 +11,12 @@ export default defineConfig({
     },
   },
   test: {
-    environment: 'node',
+    // happy-dom (not 'node'): useOnlineStatus.test.ts needs window/navigator. It's a superset
+    // for everything else here too -- the existing pure-logic sync tests don't touch anything
+    // happy-dom lacks, so this is a safe default for the whole suite.
+    environment: 'happy-dom',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     clearMocks: true,
+    setupFiles: ['./vitest.setup.ts'],
   },
 })

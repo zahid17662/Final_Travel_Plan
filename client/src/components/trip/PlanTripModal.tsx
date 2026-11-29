@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -9,7 +9,7 @@ import type { DateRange } from "../ui";
 import { destinations, places, saveTrip } from "../../data";
 import type { Place } from "../../data";
 import { useAuth } from "../../context/AuthContext";
-import { tripsApi } from "../../services/api";
+import { destinationsApi, tripsApi } from "../../services/api";
 
 type Privacy = "private" | "friends" | "public";
 const privacyOptions: { id: Privacy; label: string; hint: string; icon: ReactNode }[] = [
@@ -29,11 +29,34 @@ function DestinationSearch({ selected, onAdd, error }: { selected: Place[]; onAd
   const [active, setActive] = useState(0);
 
   const term = q.trim().toLowerCase();
+
+  // Live, real-world search (any city/country/region on Earth) once the query is long enough
+  // to be meaningful; shorter/empty queries keep using the curated static list below so the
+  // box still shows something useful before the user finishes typing or while offline.
+  const [liveResults, setLiveResults] = useState<Place[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    if (term.length < 2) { setLiveResults(null); setSearching(false); return; }
+    let active = true;
+    setSearching(true);
+    const timer = setTimeout(() => {
+      destinationsApi
+        .search(term)
+        .then((r) => { if (active) setLiveResults(r); })
+        .catch(() => { if (active) setLiveResults([]); })
+        .finally(() => { if (active) setSearching(false); });
+    }, 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [term]);
+
   const results = useMemo(() => {
+    if (term.length >= 2 && liveResults !== null) {
+      return liveResults.filter((p) => !selected.some((s) => s.id === p.id));
+    }
     const pool = places.filter((p) => !selected.some((s) => s.id === p.id));
     return term ? pool.filter((p) => `${p.name} ${p.sub} ${p.type}`.toLowerCase().includes(term)) : pool.slice(0, 5);
-  }, [term, selected]);
-  const custom = term && !places.some((p) => p.name.toLowerCase() === term) ? q.trim() : "";
+  }, [term, selected, liveResults]);
+  const custom = term && !searching && !results.some((p) => p.name.toLowerCase() === term) ? q.trim() : "";
   const total = results.length + (custom ? 1 : 0);
 
   const add = (p: Place) => {

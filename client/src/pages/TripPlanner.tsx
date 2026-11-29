@@ -37,7 +37,6 @@ import {
   RestaurantsModal,
   HotelsSearchModal,
   BrowseAllModal,
-  getDestinationData,
 } from "../components/wanderlog/ExploreModals";
 import { GetAppModal } from "../components/wanderlog/GetAppModal";
 import { SupportModal } from "../components/wanderlog/SupportModal";
@@ -314,7 +313,7 @@ function Planner({ initial }: { initial: Trip }) {
     <EditingProvider value={editing}>
     <div className="flex h-dvh flex-col bg-surface text-navy antialiased">
       {/* 1. Wanderlog Modals */}
-      <AiAssistantModal open={aiModalOpen} onClose={() => setAiModalOpen(false)} destination={trip.destination} onAddPlaces={addMultiplePlaces} />
+      <AiAssistantModal open={aiModalOpen} onClose={() => setAiModalOpen(false)} tripId={trip.id} destination={trip.destination} existingPlaces={doc.places} onAddPlaces={addMultiplePlaces} />
       <AttractionsModal open={attractionsModalOpen} onClose={() => setAttractionsModalOpen(false)} destination={trip.destination} title={trip.title} existingPlaces={doc.places} onAddPlace={(p) => set((d) => ({ ...d, places: [...d.places, p] }))} />
       <RestaurantsModal open={restaurantsModalOpen} onClose={() => setRestaurantsModalOpen(false)} destination={trip.destination} title={trip.title} existingPlaces={doc.places} onAddPlace={(p) => set((d) => ({ ...d, places: [...d.places, p] }))} />
       <HotelsSearchModal open={hotelsModalOpen} onClose={() => setHotelsModalOpen(false)} destination={trip.destination} title={trip.title} existingPlaces={doc.places} onAddPlace={(p) => set((d) => ({ ...d, places: [...d.places, p] }))} />
@@ -668,11 +667,10 @@ function Planner({ initial }: { initial: Trip }) {
 
             {/* Horizontal Scrollable Carousel */}
             {(() => {
-              const destData = getDestinationData(trip.destination, trip.title);
-              const destCity = destData.cityName;
-              const attractionImg = destData.attractions[0]?.photo || "photo-1507525428034-b723cf961d3e";
-              const restaurantImg = destData.restaurants[0]?.photo || "photo-1555396273-367ea4eb4db5";
-              const hotelImg = destData.hotels[0]?.photo || "photo-1566073771259-6a8506099945";
+              const destCity = trip.destination || trip.title || "your destination";
+              const attractionImg = "photo-1507525428034-b723cf961d3e";
+              const restaurantImg = "photo-1555396273-367ea4eb4db5";
+              const hotelImg = "photo-1566073771259-6a8506099945";
 
               return (
                 <div className="relative group">

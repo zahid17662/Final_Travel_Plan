@@ -63,3 +63,8 @@ COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "none" if IS_PRODUCTION else "lax
 ENABLE_DEMO_OAUTH = _env_flag("ENABLE_DEMO_OAUTH", default=False)
 # Swagger/ReDoc exposure.
 ENABLE_API_DOCS = _env_flag("ENABLE_API_DOCS", default=not IS_PRODUCTION)
+
+# Optional: powers the AI Assistant (server/app/services/ai_assistant.py). Without it the
+# /ai-assist endpoint returns 502 rather than failing app startup.
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite").strip() or "gemini-3.1-flash-lite"

@@ -35,20 +35,29 @@ def signup(payload: UserSignup, response: Response, db: psycopg.Connection = Dep
         hashed_pw = get_password_hash(payload.password)
         base_handle = re.sub(r"[^a-zA-Z0-9]", "", payload.name.lower()) or email.split("@")[0]
         handle = f"@{base_handle}"
+        cur.execute("SELECT 1 FROM users WHERE handle = %s", (handle,))
+        if cur.fetchone():
+            handle = f"@{base_handle}_{user_id[:6]}"
 
         # Public signup can NEVER grant elevated privileges. Administrators are
         # provisioned out-of-band with `python -m app.db.seed_admin`.
         role = "user"
 
-        cur.execute(
-            """
-            INSERT INTO users (id, email, hashed_password, name, handle, role, avatar_url, bio)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-            RETURNING id, email, name, handle, role, avatar_url, bio, is_active, token_version
-            """,
-            (user_id, email, hashed_pw, payload.name.strip(), handle, role, "", "Ready to explore the world."),
-        )
-        user = cur.fetchone()
+        try:
+            cur.execute(
+                """
+                INSERT INTO users (id, email, hashed_password, name, handle, role, avatar_url, bio)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING id, email, name, handle, role, avatar_url, bio, is_active, token_version
+                """,
+                (user_id, email, hashed_pw, payload.name.strip(), handle, role, "", "Ready to explore the world."),
+            )
+            user = cur.fetchone()
+        except psycopg.errors.UniqueViolation:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="An account with this email already exists.",
+            )
 
     access_token = create_access_token({"sub": user["id"], "email": user["email"], "role": user["role"], "tv": user.get("token_version", 0)})
     refresh_token = create_refresh_token({"sub": user["id"], "tv": user.get("token_version", 0)})

@@ -3,66 +3,87 @@ import { Button, Modal, useToast } from "../ui";
 import type { Place } from "../../pages/planner/seed";
 import { uid } from "../../pages/planner/seed";
 import { resolveLocation } from "../../data/geo";
-import { getDestinationData } from "./ExploreModals";
+import { aiAssistApi, type AiSuggestion } from "../../services/api";
+import { useAuth } from "../../context/AuthContext";
 
 interface AiAssistantModalProps {
   open: boolean;
   onClose: () => void;
+  tripId: string;
   destination: string;
+  existingPlaces?: { name: string; category?: string }[];
   onAddPlaces: (places: Place[]) => void;
 }
 
-interface SuggestionItem {
-  name: string;
-  category: string;
-  rating: number;
-  note: string;
-}
-
-export function AiAssistantModal({ open, onClose, destination, onAddPlaces }: AiAssistantModalProps) {
+export function AiAssistantModal({
+  open,
+  onClose,
+  tripId,
+  destination,
+  existingPlaces,
+  onAddPlaces,
+}: AiAssistantModalProps) {
   const toast = useToast();
+  const { ensureBackendAuth } = useAuth();
   const [prompt, setPrompt] = useState("");
   const [generating, setGenerating] = useState(false);
+  const [authRequired, setAuthRequired] = useState(false);
   const [response, setResponse] = useState<string | null>(null);
-  const [suggestedPlaces, setSuggestedPlaces] = useState<SuggestionItem[]>([]);
+  const [suggestedPlaces, setSuggestedPlaces] = useState<AiSuggestion[]>([]);
 
-  const destData = getDestinationData(destination);
-  const cityName = destData.cityName;
+  const cityName = (destination || "your destination").split(",")[0].trim() || "your destination";
 
-  const handleGenerate = (customPrompt?: string) => {
-    const text = customPrompt || prompt;
-    if (!text.trim() && !customPrompt) return;
+  const handleGenerate = async (customPrompt?: string) => {
+    if (generating) return;
+    const text = (customPrompt ?? prompt).trim();
+    if (!text) return;
 
     setGenerating(true);
+    setAuthRequired(false);
     setResponse(null);
+    setSuggestedPlaces([]);
 
-    setTimeout(() => {
+    const fallbackContext = {
+      destination: destination || cityName,
+      existingPlaces,
+    };
+
+    try {
+      let result;
+      try {
+        result = await aiAssistApi.assist(tripId, text, fallbackContext);
+      } catch (firstErr) {
+        if ((firstErr as { status?: number })?.status === 401) {
+          localStorage.removeItem("tp_auth_token");
+          const synced = await ensureBackendAuth();
+          if (synced) {
+            result = await aiAssistApi.assist(tripId, text, fallbackContext);
+          } else {
+            throw firstErr;
+          }
+        } else {
+          throw firstErr;
+        }
+      }
+      setResponse(result.message);
+      setSuggestedPlaces(result.suggestions);
+    } catch (err) {
+      const status = (err as { status?: number })?.status;
+      if (status === 401) setAuthRequired(true);
+      const message =
+        status === 401
+          ? "Your session is local-only or expired. Please sign out and sign in again to connect to the server."
+          : err instanceof Error
+            ? err.message
+            : "Please try again shortly.";
+      toast.show({
+        title: "AI Assistant unavailable",
+        description: message,
+        tone: "error",
+      });
+    } finally {
       setGenerating(false);
-
-      const items: SuggestionItem[] = [
-        ...destData.attractions.slice(0, 3).map((a) => ({
-          name: a.name,
-          category: a.category,
-          rating: a.rating,
-          note: a.description,
-        })),
-        ...destData.restaurants.slice(0, 2).map((r) => ({
-          name: r.name,
-          category: r.category,
-          rating: r.rating,
-          note: r.description,
-        })),
-      ];
-
-      setResponse(
-        `Here is your smart AI itinerary & guide for ${cityName}:\n\n` +
-          `• Day 1 Morning: Explore the iconic highlights around ${items[0]?.name || "the historic center"}.\n` +
-          `• Day 1 Lunch & Afternoon: Head over to ${items[3]?.name || "a local culinary spot"} for authentic cuisine, then visit ${items[1]?.name || "nearby cultural landmarks"}.\n` +
-          `• Day 2 Highlights: Spend sunset and evening discovering ${items[2]?.name || "scenic viewpoints"} and dine at ${items[4]?.name || "top-rated local spots"}.\n\n` +
-          `AI has prepared ${items.length} top recommendations ready to add directly to your itinerary.`
-      );
-      setSuggestedPlaces(items);
-    }, 700);
+    }
   };
 
   const handleAddAll = () => {
@@ -131,11 +152,12 @@ export function AiAssistantModal({ open, onClose, destination, onAddPlaces }: Ai
             <button
               key={suggestion}
               type="button"
+              disabled={generating}
               onClick={() => {
                 setPrompt(suggestion);
                 handleGenerate(suggestion);
               }}
-              className="rounded-full bg-navy/5 px-3 py-1.5 text-xs font-semibold text-navy/80 hover:bg-navy/10 hover:text-navy transition"
+              className="rounded-full bg-navy/5 px-3 py-1.5 text-xs font-semibold text-navy/80 hover:bg-navy/10 hover:text-navy disabled:opacity-50 transition"
             >
               🪄 {suggestion}
             </button>
@@ -164,6 +186,15 @@ export function AiAssistantModal({ open, onClose, destination, onAddPlaces }: Ai
         </div>
 
         {/* Response */}
+        {authRequired && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            <span>Your current session isn&apos;t authenticated with the backend server yet.</span>
+            <a href="#/login" onClick={onClose} className="shrink-0 font-bold underline hover:text-amber-700">
+              Sign in again →
+            </a>
+          </div>
+        )}
+
         {generating && (
           <div className="flex items-center justify-center p-8 text-center text-xs text-purple-700 font-semibold animate-pulse">
             <span className="mr-2">🪄</span> Exploring the best of {cityName}…

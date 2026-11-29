@@ -214,6 +214,17 @@ class ReservationCreate(BaseModel):
     cost: Optional[float] = 0.0
     notes: Optional[SafeStr] = None
 
+class ReservationParseRequest(BaseModel):
+    email_text: SafeStr = Field(..., min_length=1, max_length=10_000)
+
+class ReservationParseResponse(BaseModel):
+    type: str
+    title: SafeStr
+    confirmation_no: Optional[SafeStr] = None
+    starts_at: Optional[str] = None
+    cost: Optional[float] = None
+    notes: Optional[SafeStr] = None
+
 class ReservationUpdate(BaseModel):
     type: Optional[str] = None
     title: Optional[SafeStr] = None
@@ -255,6 +266,50 @@ class ChecklistItemResponse(BaseModel):
     group: SafeStr
     done: bool
     assigned_to: Optional[SafeStr] = None
+
+# ----------------- Destination Search Schemas -----------------
+class DestinationSearchResult(BaseModel):
+    id: str
+    name: SafeStr
+    sub: SafeStr
+    type: str
+    lat: float
+    lng: float
+
+# ----------------- Explore (real POIs) Schemas -----------------
+class ExploreSearchResult(BaseModel):
+    id: str
+    name: SafeStr
+    category: str
+    description: SafeStr
+    lat: float
+    lng: float
+
+# ----------------- AI Assistant Schemas -----------------
+class AIAssistRequest(BaseModel):
+    prompt: SafeStr = Field(..., min_length=1, max_length=500)
+
+
+class AIExistingPlace(BaseModel):
+    name: SafeStr = Field(..., min_length=1, max_length=200)
+    category: Optional[SafeStr] = "Attraction"
+
+
+class AIStatelessAssistRequest(BaseModel):
+    destination: SafeStr = Field(..., min_length=1, max_length=150)
+    existing_places: List[AIExistingPlace] = Field(default_factory=list, max_length=50)
+    prompt: SafeStr = Field(..., min_length=1, max_length=500)
+
+
+class AISuggestion(BaseModel):
+    name: SafeStr
+    category: str
+    rating: float
+    note: SafeStr
+
+class AIAssistResponse(BaseModel):
+    message: SafeStr
+    suggestions: List[AISuggestion]
 
 # ----------------- Guide Schemas -----------------
 class GuidePlaceCreate(BaseModel):

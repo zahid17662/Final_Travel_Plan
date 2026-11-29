@@ -2,12 +2,32 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 import psycopg
 from app.core.dependencies import require_trip_role
+from app.core.rate_limit import reservation_parse_rate_limit
 from app.core.security import generate_id
 from app.db.session import get_db
-from app.schemas.schemas import ReservationCreate, ReservationResponse, ReservationUpdate
+from app.schemas.schemas import (
+    ReservationCreate,
+    ReservationParseRequest,
+    ReservationParseResponse,
+    ReservationResponse,
+    ReservationUpdate,
+)
 from app.services.collaboration import collab_manager
+from app.services.reservation_parser import ReservationParseError, parse_reservation_email
 
 router = APIRouter(prefix="/trips/{trip_id}/reservations", tags=["Reservations"])
+
+@router.post("/parse-email", response_model=ReservationParseResponse, dependencies=[Depends(reservation_parse_rate_limit)])
+def parse_reservation_email_endpoint(
+    trip_id: str,
+    payload: ReservationParseRequest,
+    user_context: dict = Depends(require_trip_role("editor")),
+):
+    try:
+        result = parse_reservation_email(payload.email_text)
+    except ReservationParseError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
+    return ReservationParseResponse(**result)
 
 @router.get("", response_model=List[ReservationResponse])
 def get_trip_reservations(

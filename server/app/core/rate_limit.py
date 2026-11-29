@@ -42,3 +42,7 @@ class RateLimiter:
 
 # 10 attempts per minute per client IP.
 auth_rate_limit = RateLimiter(max_requests=10, window_seconds=60.0, scope="authentication")
+# 20 AI assist calls per minute per client IP.
+ai_rate_limit = RateLimiter(max_requests=20, window_seconds=60.0, scope="AI assistant")
+# 20 reservation-email-parse calls per minute per client IP.
+reservation_parse_rate_limit = RateLimiter(max_requests=20, window_seconds=60.0, scope="reservation email import")

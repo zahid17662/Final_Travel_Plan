@@ -3,15 +3,35 @@ import { Button, Modal, useToast } from "../ui";
 import type { Place } from "../../pages/planner/seed";
 import { uid } from "../../pages/planner/seed";
 import { resolveLocation } from "../../data/geo";
+import { useExploreSearch, type ExploreCategory } from "../../hooks/useExploreSearch";
+
+function ExploreLoading() {
+  return (
+    <div className="flex items-center justify-center gap-2 py-10 text-sm text-navy/50">
+      <span className="w-4 h-4 rounded-full border-2 border-navy/20 border-t-navy/60 animate-spin" />
+      Finding real places…
+    </div>
+  );
+}
+
+function ExploreEmpty() {
+  return (
+    <div className="py-10 text-center text-sm text-navy/50">
+      Couldn't find places for this destination right now. Try again in a moment.
+    </div>
+  );
+}
 
 export interface ExploreItem {
   name: string;
   category: string;
-  rating: number;
-  reviews: number;
-  photo: string;
   description: string;
+  rating?: number;
+  reviews?: number;
+  photo?: string;
   price?: string;
+  lat?: number;
+  lng?: number;
 }
 
 // ----------------- 1. COX'S BAZAR -----------------
@@ -1226,11 +1246,17 @@ function ExploreItemList({
             className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 p-3.5 rounded-2xl border border-navy/10 bg-white hover:border-navy/20 transition shadow-xs"
           >
             <div className="flex items-start gap-3.5 min-w-0 flex-1">
-              <img
-                src={`https://images.unsplash.com/${item.photo}?w=200&q=80&fit=crop`}
-                alt={item.name}
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover shrink-0"
-              />
+              {item.photo ? (
+                <img
+                  src={`https://images.unsplash.com/${item.photo}?w=200&q=80&fit=crop`}
+                  alt={item.name}
+                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover shrink-0"
+                />
+              ) : (
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-ocean-50 text-ocean-700 flex items-center justify-center text-2xl shrink-0">
+                  📍
+                </div>
+              )}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h5 className="font-bold text-sm text-navy">{item.name}</h5>
@@ -1242,12 +1268,14 @@ function ExploreItemList({
                   )}
                 </div>
                 <p className="text-xs text-navy/60 line-clamp-2 mt-1">{item.description}</p>
-                <div className="mt-1 flex items-center gap-2 text-[11px] text-navy/50">
-                  <span className="text-amber-500 font-semibold">★ {item.rating}</span>
-                  <span>({item.reviews} reviews)</span>
-                  <span>·</span>
-                  <span className="text-navy/40">Most often-seen on web</span>
-                </div>
+                {item.rating !== undefined && (
+                  <div className="mt-1 flex items-center gap-2 text-[11px] text-navy/50">
+                    <span className="text-amber-500 font-semibold">★ {item.rating}</span>
+                    <span>({item.reviews} reviews)</span>
+                    <span>·</span>
+                    <span className="text-navy/40">Most often-seen on web</span>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1285,10 +1313,11 @@ export function AttractionsModal({
 }) {
   const toast = useToast();
   const existingNames = new Set(existingPlaces.map((p) => p.name.toLowerCase()));
-  const data = getDestinationData(destination, title);
+  const cityName = extractCityName(destination, title) || destination || title || "your destination";
+  const { items, loading, error } = useExploreSearch(destination, "attractions", open);
 
   const handleAdd = (item: ExploreItem) => {
-    const [lat, lng] = resolveLocation(item.name, destination);
+    const [fallbackLat, fallbackLng] = resolveLocation(item.name, destination);
     onAddPlace({
       id: uid(),
       name: item.name,
@@ -1297,8 +1326,8 @@ export function AttractionsModal({
       note: item.description,
       x: 50,
       y: 50,
-      lat,
-      lng,
+      lat: item.lat ?? fallbackLat,
+      lng: item.lng ?? fallbackLng,
     });
     toast.show({ title: "Place Added", description: `Added ${item.name} to your trip!`, tone: "success" });
   };
@@ -1307,18 +1336,19 @@ export function AttractionsModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={`Best attractions in ${data.cityName}`}
+      title={`Best attractions in ${cityName}`}
       size="lg"
       footer={<Button onClick={onClose}>Done</Button>}
     >
       <div className="space-y-3">
-        <p className="text-xs text-navy/60">{data.subtitles.attractions}</p>
-        <ExploreItemList
-          items={data.attractions}
-          destination={destination}
-          onAdd={handleAdd}
-          existingNames={existingNames}
-        />
+        <p className="text-xs text-navy/60">Real, tagged attractions near {cityName} from OpenStreetMap.</p>
+        {loading ? (
+          <ExploreLoading />
+        ) : error || items.length === 0 ? (
+          <ExploreEmpty />
+        ) : (
+          <ExploreItemList items={items} destination={destination} onAdd={handleAdd} existingNames={existingNames} />
+        )}
       </div>
     </Modal>
   );
@@ -1342,10 +1372,11 @@ export function RestaurantsModal({
 }) {
   const toast = useToast();
   const existingNames = new Set(existingPlaces.map((p) => p.name.toLowerCase()));
-  const data = getDestinationData(destination, title);
+  const cityName = extractCityName(destination, title) || destination || title || "your destination";
+  const { items, loading, error } = useExploreSearch(destination, "restaurants", open);
 
   const handleAdd = (item: ExploreItem) => {
-    const [lat, lng] = resolveLocation(item.name, destination);
+    const [fallbackLat, fallbackLng] = resolveLocation(item.name, destination);
     onAddPlace({
       id: uid(),
       name: item.name,
@@ -1354,8 +1385,8 @@ export function RestaurantsModal({
       note: item.description,
       x: 50,
       y: 50,
-      lat,
-      lng,
+      lat: item.lat ?? fallbackLat,
+      lng: item.lng ?? fallbackLng,
     });
     toast.show({ title: "Restaurant Added", description: `Added ${item.name} to your trip!`, tone: "success" });
   };
@@ -1364,18 +1395,19 @@ export function RestaurantsModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={`Best restaurants in ${data.cityName}`}
+      title={`Best restaurants in ${cityName}`}
       size="lg"
       footer={<Button onClick={onClose}>Done</Button>}
     >
       <div className="space-y-3">
-        <p className="text-xs text-navy/60">{data.subtitles.restaurants}</p>
-        <ExploreItemList
-          items={data.restaurants}
-          destination={destination}
-          onAdd={handleAdd}
-          existingNames={existingNames}
-        />
+        <p className="text-xs text-navy/60">Real, tagged restaurants and cafes near {cityName} from OpenStreetMap.</p>
+        {loading ? (
+          <ExploreLoading />
+        ) : error || items.length === 0 ? (
+          <ExploreEmpty />
+        ) : (
+          <ExploreItemList items={items} destination={destination} onAdd={handleAdd} existingNames={existingNames} />
+        )}
       </div>
     </Modal>
   );
@@ -1399,20 +1431,21 @@ export function HotelsSearchModal({
 }) {
   const toast = useToast();
   const existingNames = new Set(existingPlaces.map((p) => p.name.toLowerCase()));
-  const data = getDestinationData(destination, title);
+  const cityName = extractCityName(destination, title) || destination || title || "your destination";
+  const { items, loading, error } = useExploreSearch(destination, "hotels", open);
 
   const handleAdd = (item: ExploreItem) => {
-    const [lat, lng] = resolveLocation(item.name, destination);
+    const [fallbackLat, fallbackLng] = resolveLocation(item.name, destination);
     onAddPlace({
       id: uid(),
       name: item.name,
       category: "Lodging",
       rating: item.rating,
-      note: `${item.description} (${item.price})`,
+      note: item.price ? `${item.description} (${item.price})` : item.description,
       x: 50,
       y: 50,
-      lat,
-      lng,
+      lat: item.lat ?? fallbackLat,
+      lng: item.lng ?? fallbackLng,
     });
     toast.show({ title: "Hotel Added", description: `Added ${item.name} to your trip places!`, tone: "success" });
   };
@@ -1421,7 +1454,7 @@ export function HotelsSearchModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={`Search hotels in ${data.cityName}`}
+      title={`Search hotels in ${cityName}`}
       size="lg"
       footer={<Button onClick={onClose}>Done</Button>}
     >
@@ -1430,12 +1463,13 @@ export function HotelsSearchModal({
           <span>🛡️</span>
           <span>Transparent pricing: Unlike most sites, we don't sort based on commissions.</span>
         </div>
-        <ExploreItemList
-          items={data.hotels}
-          destination={destination}
-          onAdd={handleAdd}
-          existingNames={existingNames}
-        />
+        {loading ? (
+          <ExploreLoading />
+        ) : error || items.length === 0 ? (
+          <ExploreEmpty />
+        ) : (
+          <ExploreItemList items={items} destination={destination} onAdd={handleAdd} existingNames={existingNames} />
+        )}
       </div>
     </Modal>
   );
@@ -1460,20 +1494,12 @@ export function BrowseAllModal({
   const [tab, setTab] = useState<"all" | "attractions" | "food" | "hotels">("all");
   const toast = useToast();
   const existingNames = new Set(existingPlaces.map((p) => p.name.toLowerCase()));
-  const data = getDestinationData(destination, title);
-
-  const allItems = [...data.attractions, ...data.restaurants, ...data.hotels];
-  const items =
-    tab === "attractions"
-      ? data.attractions
-      : tab === "food"
-      ? data.restaurants
-      : tab === "hotels"
-      ? data.hotels
-      : allItems;
+  const cityName = extractCityName(destination, title) || destination || title || "your destination";
+  const category: ExploreCategory = tab === "food" ? "restaurants" : tab === "attractions" ? "attractions" : tab === "hotels" ? "hotels" : "all";
+  const { items, loading, error } = useExploreSearch(destination, category, open);
 
   const handleAdd = (item: ExploreItem) => {
-    const [lat, lng] = resolveLocation(item.name, destination);
+    const [fallbackLat, fallbackLng] = resolveLocation(item.name, destination);
     onAddPlace({
       id: uid(),
       name: item.name,
@@ -1482,8 +1508,8 @@ export function BrowseAllModal({
       note: item.description,
       x: 50,
       y: 50,
-      lat,
-      lng,
+      lat: item.lat ?? fallbackLat,
+      lng: item.lng ?? fallbackLng,
     });
     toast.show({ title: "Added to Trip", description: `Added ${item.name}!`, tone: "success" });
   };
@@ -1492,7 +1518,7 @@ export function BrowseAllModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={`Explore ${data.cityName}`}
+      title={`Explore ${cityName}`}
       size="lg"
       footer={<Button onClick={onClose}>Done</Button>}
     >
@@ -1522,12 +1548,13 @@ export function BrowseAllModal({
           ))}
         </div>
 
-        <ExploreItemList
-          items={items}
-          destination={destination}
-          onAdd={handleAdd}
-          existingNames={existingNames}
-        />
+        {loading ? (
+          <ExploreLoading />
+        ) : error || items.length === 0 ? (
+          <ExploreEmpty />
+        ) : (
+          <ExploreItemList items={items} destination={destination} onAdd={handleAdd} existingNames={existingNames} />
+        )}
       </div>
     </Modal>
   );

@@ -28,4 +28,5 @@ export type { DateRange } from "./DateRangePicker";
 export { default as EmptyState } from "./EmptyState";
 export { default as NotificationsMenu, kindMeta } from "./NotificationsMenu";
 export { default as CookieBanner } from "./CookieBanner";
+export { default as OfflineBanner } from "./OfflineBanner";
 export { default as ErrorBoundary } from "./ErrorBoundary";

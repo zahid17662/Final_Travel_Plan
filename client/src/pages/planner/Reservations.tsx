@@ -5,6 +5,7 @@ import { BedIcon, CarIcon, ForkIcon, MailIcon, PaperclipIcon, PlaneIcon, TrainIc
 import { uid } from "./seed";
 import type { Doc, Reservation } from "./seed";
 import type { Set } from "./panes";
+import { reservationsApi } from "../../services/api";
 
 type IconC = (p: { size?: number }) => ReactNode;
 export const resTypes: { id: string; Icon: IconC }[] = [
@@ -51,29 +52,44 @@ function ReservationModal({ initial, preset, onClose, onSave }: { initial?: Rese
   );
 }
 
-function parseEmail(text: string): Reservation {
-  const subject = /^subject:\s*(.+)$/im.exec(text)?.[1]?.trim();
-  const first = text.split("\n").map((l) => l.trim()).find(Boolean);
-  const lower = text.toLowerCase();
-  const type = /flight|airline|boarding|depart/.test(lower) ? "Flight" : /car rental|rental car|pick-?up/.test(lower) ? "Car rental" : /train|rail/.test(lower) ? "Train"
-    : /hotel|check-?in|room|stay/.test(lower) ? "Hotel" : /restaurant|table for|dinner reservation/.test(lower) ? "Restaurant" : "Other";
-  let conf = /(?:confirmation|booking|reference|reservation)\s*(?:number|no\.?|code|id|#)?\s*[:#-]?\s*([A-Z0-9]{5,10})\b/i.exec(text)?.[1];
-  if (!conf || !/\d/.test(conf)) conf = /\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{6}\b/.exec(text)?.[0];
-  const dates = text.match(/\b20\d\d-\d\d-\d\d\b/g) ?? [];
-  const r: Reservation = { id: uid(), type, name: (subject || first || "Imported booking").replace(/^(fwd?|re):\s*/i, "").slice(0, 80), confirmation: (conf ?? "").toUpperCase(), start: dates[0], end: dates[1], date: "" };
-  r.date = r.start ? rangeText(r) : "Imported from email";
-  return r;
-}
+const typeFromBackend: Record<string, string> = {
+  flight: "Flight", hotel: "Hotel", car: "Car rental", restaurant: "Restaurant", activity: "Other",
+};
 
 export default function Reservations({ doc, set, tripId }: { doc: Doc; set: Set; tripId: string }) {
   const { show } = useToast();
   const [filter, setFilter] = useState<string>();
   const [modal, setModal] = useState<{ initial?: Reservation; preset?: string }>();
   const [email, setEmail] = useState("");
+  const [importing, setImporting] = useState(false);
   const address = `trip-${tripId.replace(/[^a-z0-9]/gi, "").slice(0, 10).toLowerCase()}@import.travelplan.app`;
   const list = doc.reservations.filter((r) => !filter || typeOf(r.type).id === filter);
   const upsert = (r: Reservation) => set((d) => ({ ...d, reservations: d.reservations.some((x) => x.id === r.id) ? d.reservations.map((x) => (x.id === r.id ? r : x)) : [...d.reservations, r] }));
   const copy = async (text: string, what: string) => { try { await navigator.clipboard.writeText(text); show({ title: `${what} copied`, tone: "success" }); } catch { show({ title: "Couldn't copy", description: text, tone: "error" }); } };
+
+  const importEmail = async () => {
+    setImporting(true);
+    try {
+      const parsed = await reservationsApi.parseEmail(tripId, email);
+      const draft: Reservation = {
+        id: uid(),
+        type: typeFromBackend[parsed.type] ?? "Other",
+        name: parsed.title,
+        confirmation: parsed.confirmation_no ?? "",
+        start: parsed.starts_at ? parsed.starts_at.slice(0, 10) : undefined,
+        notes: parsed.notes ?? undefined,
+        date: "",
+      };
+      // Opens the existing Add/Edit modal pre-filled -- nothing is saved until the user
+      // reviews it and clicks "Save changes" there (onSave={upsert}, unchanged).
+      setModal({ initial: draft });
+      setEmail("");
+    } catch (err) {
+      show({ title: "Couldn't parse that email", description: err instanceof Error ? err.message : "Please fill the form manually.", tone: "error" });
+    } finally {
+      setImporting(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -135,7 +151,7 @@ export default function Reservations({ doc, set, tripId }: { doc: Doc; set: Set;
         <div className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2"><code className="min-w-0 flex-1 truncate text-xs font-semibold">{address}</code>
           <Button size="sm" variant="secondary" icon={<CopyIcon size={13} />} onClick={() => copy(address, "Address")}>Copy</Button></div>
         <Textarea aria-label="Paste a confirmation email" rows={4} placeholder={"Subject: Your flight to Paris\nConfirmation: K8D2LQ\nDeparts 2026-11-02, returns 2026-11-07"} value={email} onChange={(e) => setEmail(e.target.value)} />
-        <div className="flex justify-end"><Button disabled={!email.trim()} onClick={() => { const r = parseEmail(email); upsert(r); setEmail(""); show({ title: `Imported ${r.type.toLowerCase()}`, description: r.name, tone: "success" }); }}>Import email</Button></div>
+        <div className="flex justify-end"><Button disabled={!email.trim() || importing} onClick={importEmail}>{importing ? "Parsing…" : "Import email"}</Button></div>
       </Panel>
 
       {modal && <ReservationModal key={modal.initial?.id ?? modal.preset ?? "new"} initial={modal.initial} preset={modal.preset} onClose={() => setModal(undefined)} onSave={upsert} />}

@@ -42,6 +42,7 @@ interface AuthContextType {
   loginAsDemo: () => Promise<AuthUser>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  ensureBackendAuth: () => Promise<boolean>;
   updateUser: (updates: Partial<AuthUser>) => void;
 }
 
@@ -88,6 +89,58 @@ const isJsonResponse = (res: Response) => {
   return Boolean(ct && ct.includes("application/json"));
 };
 
+let inflightBackendSync: Promise<boolean> | null = null;
+
+async function syncSessionWithBackend(email: string, name: string, password: string): Promise<boolean> {
+  if (!email || !password || password.length < 8) return false;
+  if (inflightBackendSync) return inflightBackendSync;
+
+  inflightBackendSync = (async () => {
+    try {
+      const loginRes = await fetch("/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ email, password }),
+        credentials: "include",
+      }).catch(() => null);
+
+      if (loginRes && loginRes.ok && isJsonResponse(loginRes)) {
+        const data = await loginRes.json().catch(() => null);
+        if (data?.token) {
+          localStorage.setItem("tp_auth_token", data.token);
+          return true;
+        }
+      }
+
+      if (loginRes && loginRes.status === 401) {
+        const signupRes = await fetch("/auth/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ name: name || email.split("@")[0] || "Traveler", email, password }),
+          credentials: "include",
+        }).catch(() => null);
+
+        if (signupRes && signupRes.ok && isJsonResponse(signupRes)) {
+          const data = await signupRes.json().catch(() => null);
+          if (data?.token) {
+            localStorage.setItem("tp_auth_token", data.token);
+            return true;
+          }
+        }
+      }
+    } catch {
+      // Backend unavailable
+    }
+    return false;
+  })();
+
+  try {
+    return await inflightBackendSync;
+  } finally {
+    inflightBackendSync = null;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(() => {
     try {
@@ -105,11 +158,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   });
 
+  const ensureBackendAuth = async (): Promise<boolean> => {
+    const existingToken = localStorage.getItem("tp_auth_token");
+    if (existingToken) return true;
+
+    let current: AuthUser | null = user;
+    if (!current) {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (raw) current = JSON.parse(raw);
+      } catch {
+        current = null;
+      }
+    }
+    if (!current?.email) return false;
+
+    const users = getRegisteredUsers();
+    const record = users.find((u) => u.email.toLowerCase() === current!.email.toLowerCase());
+    const password =
+      record?.password ||
+      (current.id === DEFAULT_DEMO_USER.id ? "Password123!" : current.id.startsWith("u_google_") ? "GoogleOAuthUser123!" : "");
+
+    if (!password) return false;
+    return syncSessionWithBackend(current.email, current.name, password);
+  };
+
   const fetchCurrentUser = async () => {
     try {
       const token = localStorage.getItem("tp_auth_token");
-      // Only query backend /auth/me if a server JWT token actually exists in storage
       if (!token) {
+        await ensureBackendAuth();
         setLoading(false);
         return;
       }
@@ -135,7 +213,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      // Check stored session if backend is offline or unauthorized
+      if (res && res.status === 401) {
+        localStorage.removeItem("tp_auth_token");
+        const recovered = await ensureBackendAuth();
+        if (!recovered) {
+          localStorage.removeItem(LOCAL_STORAGE_KEY);
+          setUser(null);
+        }
+        return;
+      }
+
+      // Check stored session if backend is offline (network error / 503)
       const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
       if (stored) {
         try {
@@ -431,6 +519,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(authUser);
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(authUser));
     window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: authUser }));
+    await syncSessionWithBackend(cleanEmail, authUser.name, "GoogleOAuthUser123!");
     return authUser;
   };
 
@@ -510,6 +599,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(user);
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(user));
     window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: user }));
+    await syncSessionWithBackend(user.email, user.name, "SocialUser123!");
     return user;
   };
 
@@ -530,6 +620,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // ignore
     }
     window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: DEFAULT_DEMO_USER }));
+    await syncSessionWithBackend(DEFAULT_DEMO_USER.email, DEFAULT_DEMO_USER.name, "Password123!");
     return DEFAULT_DEMO_USER;
   };
 
@@ -588,6 +679,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loginAsDemo,
         logout,
         refreshUser,
+        ensureBackendAuth,
         updateUser,
       }}
     >

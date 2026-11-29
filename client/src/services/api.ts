@@ -25,7 +25,9 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     } catch {
       // ignore
     }
-    throw new Error(errorDetail);
+    const err = new Error(errorDetail) as Error & { status?: number };
+    err.status = response.status;
+    throw err;
   }
 
   if (response.status === 204) {
@@ -171,6 +173,18 @@ export const reservationsApi = {
       method: "PUT",
       body: JSON.stringify(patch),
     }),
+  parseEmail: (tripId: string, emailText: string) =>
+    request<{
+      type: string;
+      title: string;
+      confirmation_no: string | null;
+      starts_at: string | null;
+      cost: number | null;
+      notes: string | null;
+    }>(`/trips/${tripId}/reservations/parse-email`, {
+      method: "POST",
+      body: JSON.stringify({ email_text: emailText }),
+    }),
   delete: (tripId: string, resId: string) =>
     request<void>(`/trips/${tripId}/reservations/${resId}`, { method: "DELETE" }),
 };
@@ -191,6 +205,88 @@ export const checklistsApi = {
   delete: (tripId: string, itemId: string) =>
     request<void>(`/trips/${tripId}/checklists/${itemId}`, { method: "DELETE" }),
 };
+
+// ----------------- Destination Search API -----------------
+export const destinationsApi = {
+  search: (q: string, limit = 8) =>
+    request<{ id: string; name: string; sub: string; type: "city" | "country" | "region"; lat: number; lng: number }[]>(
+      `/destinations/search?q=${encodeURIComponent(q)}&limit=${limit}`
+    ),
+};
+
+// ----------------- Explore (real POIs) API -----------------
+export interface ExploreSearchResult {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  lat: number;
+  lng: number;
+}
+
+export const exploreApi = {
+  search: (
+    destination: string,
+    category: "attractions" | "restaurants" | "hotels",
+    limit = 20,
+    signal?: AbortSignal,
+  ) =>
+    request<ExploreSearchResult[]>(
+      `/explore/search?destination=${encodeURIComponent(destination)}&category=${category}&limit=${limit}`,
+      { signal },
+    ),
+};
+
+// ----------------- AI Assistant API -----------------
+export interface AiSuggestion {
+  name: string;
+  category: string;
+  rating: number;
+  note: string;
+}
+
+export interface AiAssistResponse {
+  message: string;
+  suggestions: AiSuggestion[];
+}
+
+export interface AiAssistFallbackContext {
+  destination: string;
+  existingPlaces?: { name: string; category?: string }[];
+}
+
+export const aiAssistApi = {
+  assist: async (
+    tripId: string,
+    prompt: string,
+    fallbackContext?: AiAssistFallbackContext,
+  ): Promise<AiAssistResponse> => {
+    try {
+      return await request<AiAssistResponse>(`/trips/${tripId}/ai-assist`, {
+        method: "POST",
+        body: JSON.stringify({ prompt }),
+      });
+    } catch (err) {
+      const status = (err as { status?: number })?.status;
+      if (status === 404 && fallbackContext?.destination) {
+        return request<AiAssistResponse>("/ai-assist", {
+          method: "POST",
+          body: JSON.stringify({
+            destination: fallbackContext.destination,
+            existing_places: (fallbackContext.existingPlaces || [])
+              .filter((p) => p.name)
+              .slice(0, 50)
+              .map((p) => ({ name: p.name, category: p.category || "Attraction" })),
+            prompt,
+          }),
+        });
+      }
+      throw err;
+    }
+  },
+};
+
+export const aiApi = aiAssistApi;
 
 // ----------------- Guides API -----------------
 export const guidesApi = {

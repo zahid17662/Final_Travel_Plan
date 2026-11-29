@@ -27,7 +27,7 @@ import { Help, HelpArticle, HelpTopic } from "./pages/site/Help";
 import { Blog, BlogPostPage } from "./pages/site/Blog";
 import { About, Contact, Privacy, Terms } from "./pages/site/Static";
 import { NotFound, ServerError, States } from "./pages/site/Errors";
-import { CookieBanner, ErrorBoundary, ToastProvider } from "./components/ui";
+import { CookieBanner, ErrorBoundary, OfflineBanner, ToastProvider } from "./components/ui";
 import Pricing from "./pages/Pricing";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 
@@ -100,6 +100,7 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Routes>
         <CookieBanner />
+        <OfflineBanner />
         </ToastProvider>
       </AuthProvider>
     </HashRouter>

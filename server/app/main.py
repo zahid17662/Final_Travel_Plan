@@ -10,7 +10,10 @@ from app.core.config import CORS_ORIGINS, ENABLE_API_DOCS
 from app.core.security import decode_access_token
 from app.db.session import pool
 from app.routers.admin import router as admin_router
+from app.routers.ai import router as ai_router
 from app.routers.auth import router as auth_router
+from app.routers.destinations import router as destinations_router
+from app.routers.explore import router as explore_router
 from app.routers.checklists import router as checklists_router
 from app.routers.days import router as days_router
 from app.routers.expenses import router as expenses_router
@@ -83,6 +86,9 @@ api_v1.include_router(reservations_router)
 api_v1.include_router(checklists_router)
 api_v1.include_router(guides_router)
 api_v1.include_router(admin_router)
+api_v1.include_router(ai_router)
+api_v1.include_router(destinations_router)
+api_v1.include_router(explore_router)
 
 app.include_router(api_v1)
 
@@ -96,6 +102,9 @@ app.include_router(reservations_router, prefix="/api")
 app.include_router(checklists_router, prefix="/api")
 app.include_router(guides_router, prefix="/api")
 app.include_router(admin_router, prefix="/api")
+app.include_router(ai_router, prefix="/api")
+app.include_router(destinations_router, prefix="/api")
+app.include_router(explore_router, prefix="/api")
 
 # ----------------- Real-time Collaboration WebSocket Hub -----------------
 WS_POLICY_VIOLATION = 1008
