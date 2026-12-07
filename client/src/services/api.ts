@@ -241,9 +241,14 @@ export const exploreApi = {
 export interface AiSuggestion {
   name: string;
   category: string;
-  rating: number;
+  rating?: number;
   note: string;
+  lat?: number;
+  lng?: number;
 }
+
+// Without a limit an unreachable server leaves the modal on "Thinking…" indefinitely.
+const AI_TIMEOUT_MS = 12000;
 
 export interface AiAssistResponse {
   message: string;
@@ -265,12 +270,14 @@ export const aiAssistApi = {
       return await request<AiAssistResponse>(`/trips/${tripId}/ai-assist`, {
         method: "POST",
         body: JSON.stringify({ prompt }),
+        signal: AbortSignal.timeout(AI_TIMEOUT_MS),
       });
     } catch (err) {
       const status = (err as { status?: number })?.status;
       if (status === 404 && fallbackContext?.destination) {
         return request<AiAssistResponse>("/ai-assist", {
           method: "POST",
+          signal: AbortSignal.timeout(AI_TIMEOUT_MS),
           body: JSON.stringify({
             destination: fallbackContext.destination,
             existing_places: (fallbackContext.existingPlaces || [])

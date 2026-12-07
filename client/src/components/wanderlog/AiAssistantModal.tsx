@@ -5,6 +5,7 @@ import { uid } from "../../pages/planner/seed";
 import { resolveLocation } from "../../data/geo";
 import { aiAssistApi, type AiSuggestion } from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import { buildBasicGuide } from "../../services/tripAssistant";
 
 interface AiAssistantModalProps {
   open: boolean;
@@ -30,6 +31,7 @@ export function AiAssistantModal({
   const [authRequired, setAuthRequired] = useState(false);
   const [response, setResponse] = useState<string | null>(null);
   const [suggestedPlaces, setSuggestedPlaces] = useState<AiSuggestion[]>([]);
+  const [basicGuide, setBasicGuide] = useState(false);
 
   const cityName = (destination || "your destination").split(",")[0].trim() || "your destination";
 
@@ -42,6 +44,7 @@ export function AiAssistantModal({
     setAuthRequired(false);
     setResponse(null);
     setSuggestedPlaces([]);
+    setBasicGuide(false);
 
     const fallbackContext = {
       destination: destination || cityName,
@@ -68,19 +71,21 @@ export function AiAssistantModal({
       setResponse(result.message);
       setSuggestedPlaces(result.suggestions);
     } catch (err) {
-      const status = (err as { status?: number })?.status;
-      if (status === 401) setAuthRequired(true);
-      const message =
-        status === 401
-          ? "Your session is local-only or expired. Please sign out and sign in again to connect to the server."
-          : err instanceof Error
-            ? err.message
-            : "Please try again shortly.";
-      toast.show({
-        title: "AI Assistant unavailable",
-        description: message,
-        tone: "error",
-      });
+      console.warn("AI server unavailable, building a basic guide instead.", err);
+      if ((err as { status?: number })?.status === 401) setAuthRequired(true);
+      try {
+        const guide = await buildBasicGuide(text, destination || cityName, existingPlaces);
+        setResponse(guide.message);
+        setSuggestedPlaces(guide.suggestions);
+        setBasicGuide(true);
+      } catch (guideErr) {
+        console.warn("Basic guide unavailable.", guideErr);
+        toast.show({
+          title: "AI Assistant unavailable",
+          description: "Couldn't reach the AI server or the map service. Check your connection and try again.",
+          tone: "error",
+        });
+      }
     } finally {
       setGenerating(false);
     }
@@ -88,7 +93,7 @@ export function AiAssistantModal({
 
   const handleAddAll = () => {
     const newPlaces: Place[] = suggestedPlaces.map((sp) => {
-      const [lat, lng] = resolveLocation(sp.name, destination);
+      const [lat, lng] = sp.lat !== undefined && sp.lng !== undefined ? [sp.lat, sp.lng] : resolveLocation(sp.name, destination);
       return {
         id: uid(),
         name: sp.name,
@@ -105,7 +110,7 @@ export function AiAssistantModal({
     onAddPlaces(newPlaces);
     toast.show({
       title: "Places Added!",
-      description: `Added ${newPlaces.length} AI-recommended places to your trip.`,
+      description: `Added ${newPlaces.length} ${basicGuide ? "suggested" : "AI-recommended"} places to your trip.`,
       tone: "success",
     });
     onClose();
@@ -203,6 +208,11 @@ export function AiAssistantModal({
 
         {response && (
           <div className="space-y-3 rounded-2xl bg-[#fafbfe] p-4 border border-navy/10 animate-in fade-in">
+            {basicGuide && (
+              <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900">
+                Basic guide from map data, not AI. The AI server couldn&apos;t be reached.
+              </p>
+            )}
             <div className="text-xs whitespace-pre-line text-navy/80 leading-relaxed font-medium">
               {response}
             </div>
@@ -220,7 +230,7 @@ export function AiAssistantModal({
                     >
                       <div className="min-w-0 flex-1">
                         <span className="font-bold text-xs text-navy block truncate">{sp.name}</span>
-                        <span className="text-[10px] text-ocean-700 font-semibold">{sp.category} · ★ {sp.rating}</span>
+                        <span className="text-[10px] text-ocean-700 font-semibold">{sp.category}{sp.rating !== undefined && ` · ★ ${sp.rating}`}</span>
                         <p className="text-[11px] text-navy/60 line-clamp-1 mt-0.5">{sp.note}</p>
                       </div>
                     </div>
