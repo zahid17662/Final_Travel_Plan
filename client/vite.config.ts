@@ -4,8 +4,18 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import path from 'node:path'
 import net from 'node:net'
+import fs from 'node:fs'
 
-import siteConfiguration from '../.figma/make/site.json' with { type: 'json' }
+// Figma Make keeps site settings in ../.figma/make/site.json. That folder is absent when
+// client/ is deployed on its own (e.g. the split frontend repo on Vercel), so fall back to defaults.
+const siteConfigPath = path.resolve(import.meta.dirname, '../.figma/make/site.json')
+const siteConfiguration: FigmaSiteConfiguration = fs.existsSync(siteConfigPath)
+  ? JSON.parse(fs.readFileSync(siteConfigPath, 'utf-8'))
+  : {
+      title: 'Travel Planner',
+      description: 'Plan your next journey with ease',
+      language: 'en',
+    }
 
 // Track whether FastAPI backend on port 8000 is active
 let isBackendRunning = false
