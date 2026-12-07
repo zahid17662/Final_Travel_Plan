@@ -166,6 +166,11 @@ function DestinationSearch({ selected, onAdd, error }: { selected: Place[]; onAd
   );
 }
 
+// YYYY-MM-DD for the day the user picked. toISOString() converts to UTC first,
+// which moves the date back a day east of Greenwich (e.g. Bangladesh).
+const localDate = (d?: Date) =>
+  d && `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 function Inner({ onClose, initial }: { onClose: () => void; initial?: Place }) {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -181,6 +186,7 @@ function Inner({ onClose, initial }: { onClose: () => void; initial?: Place }) {
   const [pace, setPace] = useState("balanced");
   const [interests, setInterests] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [creating, setCreating] = useState(false);
 
   const errors = {
     dest: dests.length ? undefined : "Add at least one destination to start planning.",
@@ -199,15 +205,16 @@ function Inner({ onClose, initial }: { onClose: () => void; initial?: Place }) {
 
   const start = async () => {
     setSubmitted(true);
-    if (errorCount) return;
+    if (errorCount || creating) return;
+    setCreating(true);
     const first = destinations.find((d) => d.name === dests[0].name || d.country === dests[0].sub);
     const authorName = user?.name || "Me";
     const title = `Trip to ${dests[0].name}${dests.length > 1 ? ` + ${dests.length - 1} more` : ""}`;
     const destination = dests.map((d) => d.name).join(", ");
     const photo = first?.photo ?? "photo-1507525428034-b723cf961d3e";
     const status = noDates ? "draft" : "upcoming";
-    const startDate = noDates ? undefined : range.start?.toISOString().slice(0, 10);
-    const endDate = noDates ? undefined : range.end?.toISOString().slice(0, 10);
+    const startDate = noDates ? undefined : localDate(range.start);
+    const endDate = noDates ? undefined : localDate(range.end);
 
     // Try the real backend first so the itinerary/budget/etc. the planner shows next is
     // actually persisted (see TripPlanner.tsx's hydration effect). Falls back to the
@@ -267,7 +274,7 @@ function Inner({ onClose, initial }: { onClose: () => void; initial?: Place }) {
         <>
           {submitted && errorCount > 0 && <p role="alert" className="w-full rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Fix {errorCount} {errorCount === 1 ? "thing" : "things"} above to continue.</p>}
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button size="lg" icon={mode === "ai" ? <SparkleIcon size={16} /> : undefined} onClick={start}>{mode === "ai" ? "Start planning with AI" : "Start planning"}</Button>
+          <Button size="lg" icon={mode === "ai" ? <SparkleIcon size={16} /> : undefined} onClick={start} disabled={creating}>{creating ? "Creating your trip…" : mode === "ai" ? "Start planning with AI" : "Start planning"}</Button>
         </>
       }>
       <div className="space-y-6">

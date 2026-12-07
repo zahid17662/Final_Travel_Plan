@@ -1,5 +1,9 @@
 // Travel Plan REST API Client (V1)
 const API_BASE = "/api/v1";
+// Without a limit, an unreachable backend leaves buttons waiting forever.
+const API_TIMEOUT_MS = 15000;
+// Trip creation falls back to a local trip, so don't keep the user waiting for it.
+const CREATE_TRIP_TIMEOUT_MS = 5000;
 
 function getAuthHeader(): Record<string, string> {
   const token = localStorage.getItem("tp_auth_token");
@@ -15,7 +19,8 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     ...(options.headers || {}),
   };
 
-  const response = await fetch(url, { ...options, headers, credentials: "include" });
+  const signal = options.signal ?? AbortSignal.timeout(API_TIMEOUT_MS);
+  const response = await fetch(url, { ...options, signal, headers, credentials: "include" });
 
   if (!response.ok) {
     let errorDetail = "An unexpected error occurred.";
@@ -64,6 +69,7 @@ export const tripsApi = {
     request<any>("/trips", {
       method: "POST",
       body: JSON.stringify(trip),
+      signal: AbortSignal.timeout(CREATE_TRIP_TIMEOUT_MS),
     }),
   update: (tripId: string, updates: any) =>
     request<any>(`/trips/${tripId}`, {
