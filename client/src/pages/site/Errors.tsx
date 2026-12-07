@@ -6,7 +6,7 @@ function Big({ code, title, text, children }: { code: string; title: string; tex
   return (
     <Page loggedIn={false}>
       <Container className="py-16 text-center md:py-24">
-        <svg viewBox="0 0 320 90" className="mx-auto h-24 w-auto text-ocean-300" aria-hidden="true"><path d="M5 70 C60 10 110 90 165 40 S265 20 315 60" fill="none" stroke="currentColor" strokeWidth="3" strokeDasharray="3 9" strokeLinecap="round" /></svg>
+        <svg viewBox="0 0 320 90" className="mx-auto h-24 w-full max-w-[22rem] text-ocean-300" aria-hidden="true"><path d="M5 70 C60 10 110 90 165 40 S265 20 315 60" fill="none" stroke="currentColor" strokeWidth="3" strokeDasharray="3 9" strokeLinecap="round" /></svg>
         <p className="font-display text-[8rem] font-bold leading-none text-navy md:text-[12rem]" aria-hidden="true">{code}</p>
         <h1 className="-mt-2 font-display text-4xl font-bold uppercase md:text-5xl">{title}</h1>
         <p className="mx-auto mt-3 max-w-md text-sm text-navy/65">{text}</p>

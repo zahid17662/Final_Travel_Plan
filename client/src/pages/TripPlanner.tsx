@@ -336,7 +336,7 @@ function Planner({ initial }: { initial: Trip }) {
             <span className="hidden sm:inline font-black tracking-tight text-sm text-[#ff5a5f]">wanderlog</span>
           </Link>
 
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 rounded">
+          <span className="max-[359px]:hidden text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 rounded">
             SAVED
           </span>
 
@@ -369,7 +369,7 @@ function Planner({ initial }: { initial: Trip }) {
           <Dropdown
             align="left"
             trigger={
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-navy/15 bg-white px-3.5 py-1.5 text-xs font-bold text-navy hover:bg-navy/5 cursor-pointer shadow-xs">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-navy/15 bg-white px-3.5 py-1.5 text-xs font-bold text-navy hover:bg-navy/5 cursor-pointer shadow-xs">
                 <span>📋 Trip plan</span>
                 <span className="text-navy/50 text-[10px]">▾</span>
               </span>
