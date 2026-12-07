@@ -5,7 +5,7 @@ type Props = { items: TabItem[]; value: string; onChange: (id: string) => void; 
 export default function Tabs({ items, value, onChange, variant = "underline", className = "" }: Props) {
   const wrap = variant === "underline" ? "gap-6 border-b border-navy/10 overflow-x-auto" : "gap-1 rounded-full bg-surface p-1 w-fit max-w-full overflow-x-auto";
   return (
-    <div role="tablist" className={`flex ${wrap} ${className}`}>
+    <div role="tablist" className={`flex scrollbar-none ${wrap} ${className}`}>
       {items.map((t) => {
         const active = t.id === value;
         const cls =

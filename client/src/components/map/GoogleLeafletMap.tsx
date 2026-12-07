@@ -65,6 +65,7 @@ export default function GoogleLeafletMap({
   onMapReady,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const fitViewRef = useRef<() => void>(() => {});
   const mapRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const markerGroupRef = useRef<L.LayerGroup | null>(null);
@@ -111,11 +112,18 @@ export default function GoogleLeafletMap({
       setLayersMenuOpen(false);
     });
 
-    // Invalidate size on resize
+    // Invalidate size on resize. A map created while hidden (the phone "Show
+    // list" view) is 0x0, so fit it to the markers the first time it appears.
+    const el = containerRef.current;
+    let needsFit = !el.clientWidth || !el.clientHeight;
     const ro = new ResizeObserver(() => {
       map.invalidateSize();
+      if (needsFit && el.clientWidth && el.clientHeight) {
+        needsFit = false;
+        fitViewRef.current();
+      }
     });
-    ro.observe(containerRef.current);
+    ro.observe(el);
 
     return () => {
       ro.disconnect();
@@ -272,7 +280,7 @@ export default function GoogleLeafletMap({
   }, [selectedId]);
 
   // Initial bounds fit
-  useEffect(() => {
+  const fitView = () => {
     const map = mapRef.current;
     if (!map) return;
 
@@ -285,7 +293,9 @@ export default function GoogleLeafletMap({
     } else if (center) {
       map.setView(center, zoom);
     }
-  }, [center]);
+  };
+  fitViewRef.current = fitView;
+  useEffect(fitView, [center]);
 
   const fitAllMarkers = () => {
     const map = mapRef.current;

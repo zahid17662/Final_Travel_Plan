@@ -715,9 +715,9 @@ export default function Home() {
         <TravelTrackerBanner />
       </section>
 
-      <section className="mx-auto grid max-w-6xl gap-5 px-6 md:grid-cols-2">
-        <div className="rounded-2xl bg-navy/[0.04] p-7">
-          <div className="flex items-center justify-between"><h2 className="text-2xl font-extrabold">Your trips</h2><PlanBtn onClick={() => setPlanOpen(true)}>Plan new trip</PlanBtn></div>
+      <section className="mx-auto grid max-w-6xl grid-cols-1 gap-5 px-4 sm:px-6 md:grid-cols-2">
+        <div className="min-w-0 rounded-2xl bg-navy/[0.04] p-4 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-2xl font-extrabold">Your trips</h2><PlanBtn onClick={() => setPlanOpen(true)}>Plan new trip</PlanBtn></div>
           {myTrips.length ? (
             <ul className="mt-6">
               {myTrips.slice(0, 3).map((t) => (
@@ -745,11 +745,11 @@ export default function Home() {
           )}
           <div className="mt-4 text-right text-sm font-bold"><a href="#/trips" className="hover:underline text-navy">See all trips →</a></div>
         </div>
-        <div className="rounded-2xl bg-navy/[0.04] p-7">
-          <div className="flex items-center justify-between"><h2 className="text-2xl font-extrabold">Your guides</h2><PlanBtn>Create new guide</PlanBtn></div>
+        <div className="min-w-0 rounded-2xl bg-navy/[0.04] p-4 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-2xl font-extrabold">Your guides</h2><PlanBtn>Create new guide</PlanBtn></div>
           <div className="mt-6 flex items-center gap-4 py-4">
-            <img src={img(guide.photo, 200)} alt="" className="h-20 w-20 rounded-lg object-cover" />
-            <div className="flex-1"><div>{guide.title}</div><p className="mt-2 flex items-center gap-4 text-sm text-navy/60"><span className="flex items-center gap-1"><Heart />0</span><span className="flex items-center gap-1"><Eye />0</span></p></div>
+            <img src={img(guide.photo, 200)} alt="" className="h-20 w-20 shrink-0 rounded-lg object-cover" />
+            <div className="min-w-0 flex-1"><div className="break-words">{guide.title}</div><p className="mt-2 flex items-center gap-4 text-sm text-navy/60"><span className="flex items-center gap-1"><Heart />0</span><span className="flex items-center gap-1"><Eye />0</span></p></div>
             <span className="text-navy/50">↪ &nbsp;•••</span>
           </div>
         </div>

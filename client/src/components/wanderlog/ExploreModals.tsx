@@ -1523,7 +1523,7 @@ export function BrowseAllModal({
     >
       <div className="space-y-4">
         {/* Category Tabs */}
-        <div className="flex gap-2 border-b border-navy/10 pb-2">
+        <div className="flex gap-2 overflow-x-auto scrollbar-none border-b border-navy/10 pb-2">
           {(
             [
               { id: "all", label: "All Picks" },
@@ -1536,7 +1536,7 @@ export function BrowseAllModal({
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
+              className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition ${
                 tab === t.id
                   ? "bg-[#ff5a5f] text-white shadow-xs"
                   : "bg-navy/5 text-navy/70 hover:bg-navy/10"

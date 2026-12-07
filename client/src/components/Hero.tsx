@@ -55,7 +55,23 @@ export default function Hero({ variant = "landing", onPlanTrip, onLogin, onSignu
         </div>
 
         <header className="relative z-20 flex items-center justify-between px-6 py-5 md:px-10">
-          <a href="#/guides" className={`${nav} md:hidden`}>Guides</a>
+          <div className="md:hidden">
+            <Dropdown
+              align="left"
+              trigger={
+                <span aria-label="Menu" className="grid h-10 w-10 place-items-center rounded-full text-white">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+                </span>
+              }
+              items={[
+                { label: "Home", href: isLoggedIn ? "#/home" : "#/" },
+                { label: "Explore", href: "#/explore" },
+                { label: "Guides", href: "#/guides" },
+                { label: "Hotels", href: "#/hotels" },
+                { label: "Flights", href: "#/flights" },
+              ]}
+            />
+          </div>
           <nav className="hidden md:flex gap-2">
             <a className={nav} href={isLoggedIn ? "#/home" : "#/"}>Home</a>
             <a className={nav} href="#/explore">Explore</a>
@@ -142,7 +158,6 @@ export default function Hero({ variant = "landing", onPlanTrip, onLogin, onSignu
             </div>
           ) : (
             <nav className="ml-auto flex items-center gap-3">
-              <a className={`${nav} md:hidden`} href="#/home">Home</a>
               {onLogin ? (
                 <button type="button" onClick={onLogin} className={`${nav} cursor-pointer`}>Login</button>
               ) : (

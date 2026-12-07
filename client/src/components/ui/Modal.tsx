@@ -22,7 +22,7 @@ export default function Modal({ open, onClose, title, children, footer, size = "
     <div className="fixed inset-0 z-[9999] grid place-items-center p-4">
       <div className="tp-fade absolute inset-0 bg-navy-900/70 backdrop-blur-sm" onClick={onClose} />
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
-        className={`tp-pop relative flex max-h-[calc(100dvh-2rem)] w-full flex-col rounded-2xl bg-white p-5 text-navy shadow-pop outline-none sm:p-7 ${size === "lg" ? "max-w-2xl" : "max-w-lg"}`}>
+        className={`tp-pop relative flex max-h-[calc(100dvh-2rem)] w-full min-w-0 flex-col rounded-2xl bg-white p-5 text-navy shadow-pop outline-none sm:p-7 ${size === "lg" ? "max-w-2xl" : "max-w-lg"}`}>
         <div className="flex shrink-0 items-start justify-between gap-4">
           <h2 className="text-2xl font-extrabold tracking-tight">{title}</h2>
           <button type="button" aria-label="Close" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full transition hover:bg-navy/5 active:bg-navy/10"><CloseIcon /></button>

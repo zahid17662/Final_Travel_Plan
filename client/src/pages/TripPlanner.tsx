@@ -590,7 +590,7 @@ function Planner({ initial }: { initial: Trip }) {
             {/* Overlapping Floating White Card (Exact Wanderlog Screenshot 1) */}
             <div className="relative z-10 mx-4 sm:mx-6 -mt-16 sm:-mt-20 rounded-2xl sm:rounded-3xl bg-white p-5 sm:p-6 shadow-xl border border-navy/5 transition">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
                   <input
                     aria-label="Trip title"
                     value={title}

@@ -170,7 +170,7 @@ export default function AdminDashboard() {
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-slate-200 mb-6 gap-2">
+        <div className="flex border-b border-slate-200 mb-6 gap-2 overflow-x-auto scrollbar-none">
           {(
             [
               { id: "overview", label: "Dashboard Overview" },
@@ -182,7 +182,7 @@ export default function AdminDashboard() {
             <button
               key={t.id}
               onClick={() => setActiveTab(t.id)}
-              className={`pb-3 px-4 font-medium text-sm transition border-b-2 -mb-px ${
+              className={`shrink-0 whitespace-nowrap pb-3 px-4 font-medium text-sm transition border-b-2 -mb-px ${
                 activeTab === t.id
                   ? "border-coral text-coral"
                   : "border-transparent text-slate-500 hover:text-slate-800"
