@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { exploreApi, type ExploreSearchResult } from "../services/api";
+import type { ExploreSearchResult } from "../services/api";
+import { searchNearby } from "../services/placeExplore";
 
 export interface ExploreItem {
   name: string;
@@ -21,7 +22,7 @@ function toExploreItem(r: ExploreSearchResult): ExploreItem {
   return { name: r.name, category: r.category, description: r.description, lat: r.lat, lng: r.lng };
 }
 
-/** Real, live points of interest for a destination (OpenStreetMap via the backend), replacing
+/** Real, live points of interest for a destination (OpenStreetMap, see placeExplore), replacing
  * the old fabricated/templated per-city data. Never falls back to fake data on failure --
  * `error` just leaves the Explore modal in an honest empty state.
  *
@@ -43,7 +44,7 @@ export function useExploreSearch(destination: string, category: ExploreCategory,
 
     const categories = category === "all" ? (["attractions", "restaurants", "hotels"] as const) : [category];
     const searchWithTimeout = Promise.race([
-      Promise.all(categories.map((c) => exploreApi.search(destination, c))),
+      Promise.all(categories.map((c) => searchNearby(destination, c))),
       new Promise<never>((_, reject) => {
         timeoutId = window.setTimeout(() => reject(new Error("Explore search timed out")), 15000);
       }),

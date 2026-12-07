@@ -3,11 +3,11 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useExploreSearch } from "./useExploreSearch";
 
-vi.mock("../services/api", () => ({
-  exploreApi: { search: vi.fn() },
+vi.mock("../services/placeExplore", () => ({
+  searchNearby: vi.fn(),
 }));
 
-import { exploreApi } from "../services/api";
+import { searchNearby } from "../services/placeExplore";
 
 // No React Testing Library in this repo -- same minimal harness as useOnlineStatus.test.tsx:
 // render a component that calls the hook and writes its return value onto `latest`.
@@ -38,7 +38,7 @@ async function flush() {
 beforeEach(() => {
   container = document.createElement("div");
   document.body.appendChild(container);
-  vi.mocked(exploreApi.search).mockReset();
+  vi.mocked(searchNearby).mockReset();
 });
 
 afterEach(() => {
@@ -49,7 +49,7 @@ afterEach(() => {
 
 describe("useExploreSearch", () => {
   it("starts in a loading state with no items", () => {
-    vi.mocked(exploreApi.search).mockReturnValue(new Promise(() => {}));
+    vi.mocked(searchNearby).mockReturnValue(new Promise(() => {}));
     act(() => {
       root = createRoot(container);
       root.render(<Probe destination="Dhaka" category="attractions" />);
@@ -58,7 +58,7 @@ describe("useExploreSearch", () => {
   });
 
   it("maps real results to ExploreItem shape once loaded", async () => {
-    vi.mocked(exploreApi.search).mockResolvedValue([
+    vi.mocked(searchNearby).mockResolvedValue([
       { id: "osm-node-1", name: "Lalbagh Fort", category: "Historic Site", description: "Tagged as historic=fort on OpenStreetMap.", lat: 23.7, lng: 90.4 },
     ]);
     act(() => {
@@ -83,7 +83,7 @@ describe("useExploreSearch", () => {
   });
 
   it("sets error (not a crash, no fallback to fake data) when the search rejects", async () => {
-    vi.mocked(exploreApi.search).mockRejectedValue(new Error("network down"));
+    vi.mocked(searchNearby).mockRejectedValue(new Error("network down"));
     act(() => {
       root = createRoot(container);
       root.render(<Probe destination="Dhaka" category="attractions" />);
@@ -94,7 +94,7 @@ describe("useExploreSearch", () => {
   });
 
   it("merges all three categories when category is 'all'", async () => {
-    vi.mocked(exploreApi.search).mockImplementation(async (_destination, category) => {
+    vi.mocked(searchNearby).mockImplementation(async (_destination, category) => {
       if (category === "attractions") return [{ id: "a1", name: "Fort", category: "Historic Site", description: "d", lat: 1, lng: 1 }];
       if (category === "restaurants") return [{ id: "r1", name: "Kabab House", category: "Restaurant", description: "d", lat: 2, lng: 2 }];
       return [{ id: "h1", name: "Grand Hotel", category: "Hotel", description: "d", lat: 3, lng: 3 }];
@@ -117,29 +117,29 @@ describe("useExploreSearch", () => {
     });
     await flush();
 
-    expect(exploreApi.search).not.toHaveBeenCalled();
+    expect(searchNearby).not.toHaveBeenCalled();
     expect(latest).toEqual({ items: [], loading: false, error: false });
   });
 
   it("fetches once enabled flips to true", async () => {
-    vi.mocked(exploreApi.search).mockResolvedValue([]);
+    vi.mocked(searchNearby).mockResolvedValue([]);
     act(() => {
       root = createRoot(container);
       root.render(<Probe destination="Dhaka" category="attractions" enabled={false} />);
     });
     await flush();
-    expect(exploreApi.search).not.toHaveBeenCalled();
+    expect(searchNearby).not.toHaveBeenCalled();
 
     act(() => {
       root.render(<Probe destination="Dhaka" category="attractions" enabled={true} />);
     });
     await flush();
 
-    expect(exploreApi.search).toHaveBeenCalledTimes(1);
+    expect(searchNearby).toHaveBeenCalledTimes(1);
   });
 
   it("re-fetches when destination changes", async () => {
-    vi.mocked(exploreApi.search).mockResolvedValue([]);
+    vi.mocked(searchNearby).mockResolvedValue([]);
     act(() => {
       root = createRoot(container);
       root.render(<Probe destination="Dhaka" category="attractions" />);
@@ -150,7 +150,7 @@ describe("useExploreSearch", () => {
     });
     await flush();
 
-    expect(exploreApi.search).toHaveBeenCalledWith("Dhaka", "attractions");
-    expect(exploreApi.search).toHaveBeenCalledWith("Paris", "attractions");
+    expect(searchNearby).toHaveBeenCalledWith("Dhaka", "attractions");
+    expect(searchNearby).toHaveBeenCalledWith("Paris", "attractions");
   });
 });
