@@ -69,6 +69,7 @@ export default function Hero({ variant = "landing", onPlanTrip, onLogin, onSignu
                 { label: "Guides", href: "#/guides" },
                 { label: "Hotels", href: "#/hotels" },
                 { label: "Flights", href: "#/flights" },
+                ...(isLoggedIn ? [] : [onLogin ? { label: "Log in", onSelect: onLogin } : { label: "Log in", href: "#/login" }]),
               ]}
             />
           </div>
@@ -159,9 +160,9 @@ export default function Hero({ variant = "landing", onPlanTrip, onLogin, onSignu
           ) : (
             <nav className="ml-auto flex items-center gap-3">
               {onLogin ? (
-                <button type="button" onClick={onLogin} className={`${nav} cursor-pointer`}>Login</button>
+                <button type="button" onClick={onLogin} className={`${nav} hidden cursor-pointer sm:block`}>Login</button>
               ) : (
-                <a className={nav} href="#/login">Login</a>
+                <a className={`${nav} hidden sm:block`} href="#/login">Login</a>
               )}
               {onSignup ? (
                 <button type="button" onClick={onSignup} className={`${pill} cursor-pointer`}>Signup</button>
