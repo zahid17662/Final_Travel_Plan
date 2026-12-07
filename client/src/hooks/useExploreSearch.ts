@@ -45,7 +45,7 @@ export function useExploreSearch(destination: string, category: ExploreCategory,
     const searchWithTimeout = Promise.race([
       Promise.all(categories.map((c) => exploreApi.search(destination, c))),
       new Promise<never>((_, reject) => {
-        timeoutId = window.setTimeout(() => reject(new Error("Explore search timed out")), 25000);
+        timeoutId = window.setTimeout(() => reject(new Error("Explore search timed out")), 15000);
       }),
     ]);
 

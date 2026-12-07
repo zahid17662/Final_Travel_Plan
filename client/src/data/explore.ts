@@ -25,7 +25,126 @@ const P = {
 const a = (name: string, blurb: string, photo: string, rating: number, time: string): Attraction => ({ name, blurb, photo, rating, time });
 const e = (name: string, cuisine: string, price: Budget, rating: number, photo: string): Eatery => ({ name, cuisine, price, rating, photo });
 
+// Bangladesh-first destinations — listed first so Explore leads with home-grown trips.
+const BD = {
+  rice: "photo-1743674453123-93356ade2891", thali: "photo-1565556250026-9ba22083e3e0", fish: "photo-1652954008429-ce394eacbd7f",
+  veg: "photo-1588644525273-f37b60d78512", feast: "photo-1698751963561-f567afae288e",
+  coastHi: [26, 28, 30, 32, 32, 31, 30, 30, 31, 31, 29, 27], coastRain: [5, 12, 25, 80, 300, 800, 900, 700, 400, 180, 60, 10],
+  northHi: [25, 27, 30, 31, 31, 31, 31, 32, 31, 30, 28, 26], northRain: [10, 40, 150, 370, 600, 820, 800, 600, 500, 220, 30, 10],
+  midHi: [25, 28, 32, 33, 33, 32, 31, 31, 31, 31, 29, 26], midRain: [7, 20, 55, 130, 280, 350, 380, 320, 290, 170, 30, 10],
+};
+const bd = { country: "Bangladesh", continent: "Asia" as Continent, currency: "Taka (BDT ৳)", language: "Bangla" };
+
+const bangladeshDests: Dest[] = [
+  {
+    ...bd, slug: "coxs-bazar", name: "Cox's Bazar", seasons: ["Winter", "Autumn"], budget: "$", trend: 72,
+    blurb: "The world's longest natural sea beach, 120 km of golden sand.", photo: "photo-1609501285437-4eb001f82684", bestTime: "Nov – Mar", tags: ["Beach", "Nature", "Food", "Road trip"],
+    avgCost: 45, hi: BD.coastHi, rain: BD.coastRain,
+    attractions: [
+      a("Laboni & Sugandha Beach", "The main beach: sunset walks, beach chairs and fresh coconuts.", "photo-1582650625119-3a31f8fa2699", 4.7, "Half day"),
+      a("Marine Drive", "Drive the coast road with hills on one side and the sea on the other.", "photo-1626239337670-dfa76e646bfe", 4.8, "2–3 h"),
+      a("Himchari", "Green hills, a small waterfall and a viewpoint over the bay.", "photo-1658139657766-3ba1adc5a010", 4.5, "2 h"),
+      a("Inani Beach", "Quieter sand dotted with coral rocks, best at low tide.", "photo-1608958435020-e8a7109ba809", 4.6, "2–3 h"),
+    ],
+    restaurants: [e("Poushee Restaurant", "Bangladeshi thali", "$", 4.5, BD.thali), e("Jhawban Restaurant", "Seafood & bhorta", "$", 4.4, BD.fish), e("Kolatoli beach grills", "Grilled seafood", "$$", 4.3, BD.feast)],
+    areas: [{ name: "Kolatoli", vibe: "Beachfront hotels, busy and central", from: 35 }, { name: "Sugandha Point", vibe: "Lively, food stalls, close to the sand", from: 25 }, { name: "Inani / Marine Drive", vibe: "Quiet resorts away from the crowds", from: 70 }],
+    samples: [{ title: "Cox's Bazar in 3 days", days: 3, stops: ["Laboni Beach", "Marine Drive", "Inani"], photo: "photo-1711077470004-cb6a7258c082" }, { title: "Beach + Saint Martin's", days: 5, stops: ["Cox's Bazar", "Teknaf", "Saint Martin's"], photo: "photo-1587222318667-31212ce2828d" }],
+    guides: [],
+  },
+  {
+    ...bd, slug: "sylhet", name: "Sylhet", seasons: ["Summer", "Autumn", "Winter"], budget: "$", trend: 58,
+    blurb: "Tea hills, stone rivers and the swamp forest of Ratargul.", photo: "photo-1599137248983-e6061c27ec80", bestTime: "Jun – Oct", tags: ["Nature", "Road trip", "Culture"],
+    avgCost: 35, hi: BD.northHi, rain: BD.northRain,
+    attractions: [
+      a("Jaflong", "Clear river over stones, with the Meghalaya hills behind.", "photo-1643001607577-0a0332e79aab", 4.6, "Half day"),
+      a("Ratargul Swamp Forest", "Row a small boat between half-drowned trees.", "photo-1601121470606-bf5af91fd471", 4.7, "3 h"),
+      a("Bisnakandi", "Where the hills, clouds and stony river meet.", "photo-1634962546038-b7eddb268dd7", 4.6, "Half day"),
+      a("Lalakhal", "Turquoise-green river, best seen from a boat.", "photo-1624635446500-d4c4ec4eb0ce", 4.5, "2–3 h"),
+    ],
+    restaurants: [e("Panshi Restaurant", "Bangladeshi bhorta & curry", "$", 4.6, BD.rice), e("Pach Bhai Restaurant", "Home-style Sylheti", "$", 4.5, BD.thali), e("Woondaal", "Mixed Bangladeshi", "$$", 4.3, BD.feast)],
+    areas: [{ name: "Zindabazar", vibe: "City centre, shops and food", from: 25 }, { name: "Airport Road", vibe: "Tea-garden resorts, calm", from: 60 }, { name: "Jaflong side", vibe: "Riverside lodges near the hills", from: 30 }],
+    samples: [{ title: "Sylhet in 3 days", days: 3, stops: ["Jaflong", "Ratargul", "Bisnakandi"], photo: "photo-1643001607577-0a0332e79aab" }, { title: "Sylhet + Sreemangal", days: 5, stops: ["Sylhet city", "Lalakhal", "Sreemangal"], photo: "photo-1724257288409-dd6e1de5c20d" }],
+    guides: [],
+  },
+  {
+    ...bd, slug: "sundarbans", name: "Sundarbans", seasons: ["Winter"], budget: "$$", trend: 49,
+    blurb: "The largest mangrove forest on earth, home of the Royal Bengal tiger.", photo: "photo-1549300461-11c5b94e8855", bestTime: "Nov – Feb", tags: ["Nature", "Road trip"],
+    avgCost: 80, hi: BD.midHi, rain: BD.midRain,
+    attractions: [
+      a("Karamjal", "Boardwalk through the mangroves and a deer breeding centre.", "photo-1540018177157-957400dbd08a", 4.4, "2 h"),
+      a("Kotka", "Spotted deer, tiger tracks and a watchtower by the sea.", "photo-1704821708356-c313bbd2e0ad", 4.7, "Full day"),
+      a("Mangrove creeks by boat", "Glide through narrow channels at dawn to spot wildlife.", "photo-1607441078533-77ba814b1e5d", 4.8, "Half day"),
+      a("Wildlife watching", "Monkeys, deer, crocodiles and kingfishers along the banks.", "photo-1558451750-ee9f19318c77", 4.6, "Half day"),
+    ],
+    restaurants: [e("Meals on the tour launch", "Fresh river fish", "$$", 4.6, BD.fish), e("Khulna chui jhal houses", "Chui jhal mutton", "$", 4.7, BD.feast), e("Mongla riverside eateries", "Bangladeshi thali", "$", 4.2, BD.thali)],
+    areas: [{ name: "Khulna", vibe: "Gateway city with launch tours", from: 25 }, { name: "Mongla", vibe: "Port town closest to the forest", from: 20 }, { name: "On the launch", vibe: "Sleep on the boat inside the forest", from: 90 }],
+    samples: [{ title: "Sundarbans launch tour", days: 3, stops: ["Khulna", "Karamjal", "Kotka"], photo: "photo-1551615577-1c7e180a77ac" }],
+    guides: [],
+  },
+  {
+    ...bd, slug: "bandarban", name: "Bandarban", seasons: ["Autumn", "Winter"], budget: "$", trend: 44,
+    blurb: "Hills above the clouds, waterfalls and hill-tribe culture.", photo: "photo-1715922808700-f707baae4bb5", bestTime: "Oct – Feb", tags: ["Nature", "Road trip", "Culture"],
+    avgCost: 40, hi: BD.coastHi, rain: BD.coastRain,
+    attractions: [
+      a("Nilgiri", "Stand above a sea of clouds at sunrise.", "photo-1633450417381-e5fee241e4e9", 4.8, "Half day"),
+      a("Boga Lake", "A deep blue lake high in the hills, reached on foot.", "photo-1675729928100-7938bb79a06d", 4.7, "Full day"),
+      a("Nafakhum Waterfall", "A wide waterfall on the Sangu, worth the trek.", "photo-1695294180798-04a56eed6d4e", 4.7, "2 days"),
+      a("Sangu River", "Ride a country boat between steep green banks.", "photo-1632579219536-24216cfad7f1", 4.5, "3 h"),
+    ],
+    restaurants: [e("Hill-tribe kitchens", "Bamboo chicken, Marma food", "$", 4.5, BD.feast), e("Bandarban town hotels", "Bangladeshi thali", "$", 4.2, BD.thali), e("Nilgiri cafeteria", "Snacks with a view", "$$", 4.1, BD.veg)],
+    areas: [{ name: "Bandarban town", vibe: "Base for day trips, simple hotels", from: 20 }, { name: "Nilgiri / Chimbuk", vibe: "Cottages above the clouds", from: 50 }, { name: "Thanchi", vibe: "Trek base for Nafakhum", from: 10 }],
+    samples: [{ title: "Bandarban hills in 3 days", days: 3, stops: ["Nilgiri", "Boga Lake", "Sangu River"], photo: "photo-1631642386603-5618fa038ad1" }],
+    guides: [],
+  },
+  {
+    ...bd, slug: "sreemangal", name: "Sreemangal", seasons: ["Summer", "Autumn", "Winter"], budget: "$", trend: 36,
+    blurb: "Tea capital of Bangladesh: rolling gardens and rainforest.", photo: "photo-1724257288409-dd6e1de5c20d", bestTime: "Jun – Nov", tags: ["Nature", "Food", "Road trip"],
+    avgCost: 35, hi: BD.northHi, rain: BD.northRain,
+    attractions: [
+      a("Tea gardens", "Walk between rows of tea and watch the leaf-pickers.", "photo-1656253883868-db68f337e2c5", 4.7, "2–3 h"),
+      a("Lawachara National Park", "Rainforest trails and the famous railway line.", "photo-1671755257026-2758845bdefe", 4.6, "Half day"),
+      a("Madhabpur Lake", "A quiet lake of lilies inside a tea estate.", "photo-1704546324987-db4bbad77127", 4.5, "2 h"),
+      a("Forest walks", "Gibbons, birds and tall trees on guided trails.", "photo-1702898539404-14364aca16ad", 4.4, "2 h"),
+    ],
+    restaurants: [e("Nilkantha Tea Cabin", "Seven-layer tea", "$", 4.7, BD.veg), e("Local bhorta houses", "Bhorta & rice", "$", 4.4, BD.rice), e("Resort kitchens", "Bangladeshi & Chinese", "$$", 4.2, BD.feast)],
+    areas: [{ name: "Sreemangal town", vibe: "Budget stays near the station", from: 15 }, { name: "Tea-estate resorts", vibe: "Green, peaceful, family-friendly", from: 60 }],
+    samples: [{ title: "Tea country weekend", days: 2, stops: ["Tea gardens", "Lawachara", "Madhabpur Lake"], photo: "photo-1656253853563-81ddbbb56f4e" }],
+    guides: [],
+  },
+  {
+    ...bd, slug: "saint-martin", name: "Saint Martin's Island", seasons: ["Winter"], budget: "$$", trend: 41,
+    blurb: "Bangladesh's only coral island, with turquoise water and coconut palms.", photo: "photo-1714026983557-0432ec9f00e5", bestTime: "Dec – Feb", tags: ["Beach", "Nature"],
+    avgCost: 55, hi: BD.coastHi, rain: BD.coastRain,
+    attractions: [
+      a("Chera Dwip", "Walk or cycle to the tiny southern tip at low tide.", "photo-1714026983620-18088b76bdb5", 4.7, "Half day"),
+      a("West beach sunset", "Coral rocks and one of the best sunsets in the country.", "photo-1661896956710-9bc4f605e7b9", 4.8, "2 h"),
+      a("Island boat trips", "Colourful wooden boats around the island.", "photo-1684689799775-e77a87667188", 4.5, "2 h"),
+      a("Coral beaches", "Clear shallow water for paddling and photos.", "photo-1585501296541-c2af5630245f", 4.6, "2 h"),
+    ],
+    restaurants: [e("Beachfront fish grills", "Fresh grilled fish", "$$", 4.5, BD.fish), e("Coconut stalls", "Daab and snacks", "$", 4.4, BD.veg), e("Island guesthouse kitchens", "Bangladeshi thali", "$", 4.2, BD.thali)],
+    areas: [{ name: "Jetty area", vibe: "Shops and boats, easy arrival", from: 30 }, { name: "West beach", vibe: "Quiet cottages by the sunset side", from: 45 }],
+    samples: [{ title: "Island escape", days: 2, stops: ["Teknaf", "Saint Martin's", "Chera Dwip"], photo: "photo-1714026983620-18088b76bdb5" }],
+    guides: [],
+  },
+  {
+    ...bd, slug: "dhaka", name: "Dhaka", seasons: ["Winter", "Spring"], budget: "$", trend: 27,
+    blurb: "Rickshaws, Mughal forts and the best biryani in Old Dhaka.", photo: "photo-1781355584846-6a4e95ae048f", bestTime: "Nov – Feb", tags: ["City", "Food", "History", "Culture"],
+    avgCost: 40, hi: BD.midHi, rain: BD.midRain,
+    attractions: [
+      a("National Parliament House", "Louis Kahn's concrete masterpiece by the lake.", "photo-1567456145956-47f91e4ca3dd", 4.8, "1–2 h"),
+      a("Lalbagh Fort", "An unfinished 17th-century Mughal fort and gardens.", "photo-1626964143945-b13d22dfe399", 4.6, "2 h"),
+      a("Buriganga River", "Boats, ferries and Old Dhaka life on the water.", "photo-1706640254398-3b04782e8c76", 4.4, "2 h"),
+      a("Hatirjheel", "Lakeside walk and lights in the evening.", "photo-1761399523458-fbfa38509a95", 4.3, "1–2 h"),
+    ],
+    restaurants: [e("Haji Biryani", "Old Dhaka kacchi", "$", 4.6, BD.feast), e("Star Kabab", "Kabab & paratha", "$", 4.4, BD.rice), e("Nanna Biryani", "Morog polao", "$", 4.5, BD.thali)],
+    areas: [{ name: "Gulshan / Banani", vibe: "Modern, cafés and hotels", from: 60 }, { name: "Old Dhaka", vibe: "History, food streets, busy", from: 20 }, { name: "Dhanmondi", vibe: "Lakeside, restaurants, central", from: 40 }],
+    samples: [{ title: "Old Dhaka food walk", days: 1, stops: ["Lalbagh Fort", "Buriganga", "Haji Biryani"], photo: "photo-1773734805962-19f768ef2d8b" }],
+    guides: [],
+  },
+];
+
 export const dests: Dest[] = [
+  ...bangladeshDests,
   {
     slug: "paris", name: "Paris", country: "France", continent: "Europe", seasons: ["Spring", "Autumn"], budget: "$$$", trend: 38,
     blurb: "Cafes, museums and long walks along the Seine.", photo: "photo-1502602898657-3e91760cbb34", bestTime: "Apr – Jun", tags: ["City", "Food", "Museums", "Culture"],
