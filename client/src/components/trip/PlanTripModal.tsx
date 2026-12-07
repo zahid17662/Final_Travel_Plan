@@ -9,7 +9,8 @@ import type { DateRange } from "../ui";
 import { destinations, places, saveTrip } from "../../data";
 import type { Place } from "../../data";
 import { useAuth } from "../../context/AuthContext";
-import { destinationsApi, tripsApi } from "../../services/api";
+import { tripsApi } from "../../services/api";
+import { searchPlaces } from "../../services/placeSearch";
 
 type Privacy = "private" | "friends" | "public";
 const privacyOptions: { id: Privacy; label: string; hint: string; icon: ReactNode }[] = [
@@ -17,7 +18,7 @@ const privacyOptions: { id: Privacy; label: string; hint: string; icon: ReactNod
   { id: "friends", label: "Friends", hint: "Only the friends you invite can view and edit.", icon: <UsersIcon size={14} /> },
   { id: "public", label: "Public", hint: "Anyone with the link can view. Only invited friends can edit.", icon: <GlobeIcon size={14} /> },
 ];
-const typeTone = { city: "soft", country: "ocean", region: "navy" } as const;
+const typeTone = { city: "soft", country: "ocean", region: "navy", place: "soft" } as const;
 const emailOk = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
 
 const Label = ({ children, id }: { children: ReactNode; id?: string }) => <p id={id} className="mb-1.5 text-xs font-bold text-navy">{children}</p>;
@@ -30,9 +31,9 @@ function DestinationSearch({ selected, onAdd, error }: { selected: Place[]; onAd
 
   const term = q.trim().toLowerCase();
 
-  // Live, real-world search (any city/country/region on Earth) once the query is long enough
-  // to be meaningful; shorter/empty queries keep using the curated static list below so the
-  // box still shows something useful before the user finishes typing or while offline.
+  // Live, real-world search (any city, country, region or landmark on Earth) once the query is
+  // long enough to be meaningful; shorter/empty queries keep using the curated static list below
+  // so the box still shows something useful before the user finishes typing or while offline.
   const [liveResults, setLiveResults] = useState<Place[] | null>(null);
   const [searching, setSearching] = useState(false);
   useEffect(() => {
@@ -40,10 +41,8 @@ function DestinationSearch({ selected, onAdd, error }: { selected: Place[]; onAd
     let active = true;
     setSearching(true);
     const timer = setTimeout(() => {
-      destinationsApi
-        .search(term)
+      searchPlaces(term)
         .then((r) => { if (active) setLiveResults(r); })
-        .catch(() => { if (active) setLiveResults([]); })
         .finally(() => { if (active) setSearching(false); });
     }, 300);
     return () => { active = false; clearTimeout(timer); };
@@ -160,7 +159,7 @@ function DestinationSearch({ selected, onAdd, error }: { selected: Place[]; onAd
               Add <strong>“{custom}”</strong> as typed
             </li>
           )}
-          {!total && <li role="presentation" className="px-3 py-2 text-sm text-navy/55">All popular places are already added.</li>}
+          {!total && <li role="presentation" className="px-3 py-2 text-sm text-navy/55">{searching ? "Searching…" : "All popular places are already added."}</li>}
         </ul>
       )}
     </div>

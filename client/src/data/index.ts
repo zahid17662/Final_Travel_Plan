@@ -119,7 +119,7 @@ export const img = (id: string, w = 800) => `https://images.unsplash.com/${id}?w
 export const travelStyles = ["Beach & sun", "City breaks", "Adventure", "Food & drink", "Culture & history", "Nature & hiking", "Road trips", "Luxury", "Budget", "Wellness", "Nightlife", "Family"];
 export const homeCities = ["New York, USA", "London, UK", "Paris, France", "Lisbon, Portugal", "Berlin, Germany", "Toronto, Canada", "São Paulo, Brazil", "Tokyo, Japan", "Sydney, Australia", "Mexico City, Mexico", "Dubai, UAE", "Singapore"];
 
-export type Place = { id: string; name: string; sub: string; type: "city" | "country" | "region" };
+export type Place = { id: string; name: string; sub: string; type: "city" | "country" | "region" | "place" };
 export const places: Place[] = [
   { id: "paris", name: "Paris", sub: "France", type: "city" },
   { id: "london", name: "London", sub: "United Kingdom", type: "city" },
