@@ -46,7 +46,7 @@ export default function Hero({ variant = "landing", onPlanTrip, onLogin, onSignu
       <TrashModal open={trashModalOpen} onClose={() => setTrashModalOpen(false)} />
       <GoogleAccountChooserModal open={accountChooserOpen} onClose={() => setAccountChooserOpen(false)} />
 
-      <section className="h-screen min-h-[640px] p-1 sm:p-3">
+      <section className="h-[70svh] min-h-[480px] p-1 sm:h-screen sm:min-h-[640px] sm:p-3">
       <div className="relative h-full overflow-hidden rounded-xl bg-navy sm:rounded-2xl">
         <video className="absolute inset-0 h-full w-full object-cover" src="/hero.mp4" autoPlay muted loop playsInline />
         <div className="absolute inset-0 bg-gradient-to-b from-navy/50 via-navy/20 to-navy/60" />
