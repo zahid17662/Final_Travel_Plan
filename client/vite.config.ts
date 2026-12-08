@@ -100,6 +100,8 @@ react(),
       figmaMakeKitPlugin({ storiesGlob: '/src/**/*.stories.{ts,tsx,js,jsx}' }),
       VitePWA({
         registerType: 'autoUpdate',
+        // Shown when the hero video cannot be downloaded.
+        includeAssets: ['hero-poster.jpg'],
         injectRegister: 'auto',
         manifest: {
           name: 'Travel Plan',

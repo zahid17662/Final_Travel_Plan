@@ -48,7 +48,7 @@ export default function Hero({ variant = "landing", onPlanTrip, onLogin, onSignu
 
       <section className="h-[70svh] min-h-[480px] p-1 sm:h-screen sm:min-h-[640px] sm:p-3">
       <div className="relative h-full overflow-hidden rounded-xl bg-navy sm:rounded-2xl">
-        <video className="absolute inset-0 h-full w-full object-cover" src="/hero.mp4" autoPlay muted loop playsInline />
+        <video className="absolute inset-0 h-full w-full object-cover" src="/hero.mp4" poster="/hero-poster.jpg" autoPlay muted loop playsInline />
         <div className="absolute inset-0 bg-gradient-to-b from-navy/50 via-navy/20 to-navy/60" />
         <div className="pointer-events-none absolute inset-0 grid grid-cols-6">
           {Array.from({ length: 6 }).map((_, i) => <div key={i} className="border-r border-white/10 last:border-r-0" />)}
