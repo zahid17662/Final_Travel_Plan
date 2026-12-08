@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Hero from "../components/Hero";
 import AuthModal from "../components/auth/AuthModal";
-import GoogleAccountChooserModal from "../components/auth/GoogleAccountChooserModal";
 
 const features = [
   ["01", "Itinerary builder", "Drop places into days, reorder stops, and see travel times between them."],
@@ -29,7 +28,6 @@ export default function Landing() {
 
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
-  const [googleChooserOpen, setGoogleChooserOpen] = useState(false);
 
   const openAuth = (mode: "login" | "signup") => {
     setAuthMode(mode);
@@ -38,25 +36,12 @@ export default function Landing() {
 
   return (
     <div className="bg-white">
-      {/* Google OAuth Account Chooser Popup (matching user screenshot) */}
-      <GoogleAccountChooserModal
-        open={googleChooserOpen}
-        onClose={() => setGoogleChooserOpen(false)}
-        onSuccess={() => navigate("/home")}
-        onSwitchToEmail={() => {
-          setGoogleChooserOpen(false);
-          setAuthMode("signup");
-          setAuthOpen(true);
-        }}
-      />
-
       {/* Standard Email / Quick Demo Auth Modal */}
       <AuthModal
         open={authOpen}
         initialMode={authMode}
         onClose={() => setAuthOpen(false)}
         onSuccess={() => navigate("/home")}
-        onOpenGoogleAccountChooser={() => setGoogleChooserOpen(true)}
       />
 
       <Hero

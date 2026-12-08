@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { getSavedGoogleAccounts } from "../services/googleAuth";
+import type { GoogleProfile } from "../services/googleAuth";
+import { checkLocalLogin, LEGACY_SHARED_PASSWORDS } from "../services/localAuth";
 
 export interface AuthUser {
   id: string;
@@ -25,20 +26,13 @@ interface SignupPayload {
   password: string;
 }
 
-export interface GoogleAccountProfile {
-  name: string;
-  email: string;
-  avatar?: string;
-}
-
 interface AuthContextType {
   user: AuthUser | null;
   loading: boolean;
   isAuthenticated: boolean;
   login: (data: LoginPayload) => Promise<AuthUser>;
   signup: (data: SignupPayload) => Promise<AuthUser>;
-  loginWithSocial: (provider: string) => Promise<AuthUser>;
-  loginWithGoogleAccount: (account: GoogleAccountProfile) => Promise<AuthUser>;
+  loginWithGoogleAccount: (account: GoogleProfile) => Promise<AuthUser>;
   loginAsDemo: () => Promise<AuthUser>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -89,6 +83,38 @@ const isJsonResponse = (res: Response) => {
   return Boolean(ct && ct.includes("application/json"));
 };
 
+// Without a limit, an unreachable API leaves the buttons spinning for minutes.
+const AUTH_TIMEOUT_MS = 8000;
+
+const authFetch = (path: string, init: RequestInit) =>
+  fetch(path, { ...init, credentials: "include", signal: AbortSignal.timeout(AUTH_TIMEOUT_MS) }).catch(() => null);
+
+const postJson = (path: string, body: unknown) =>
+  authFetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(body),
+  });
+
+/** The API's own explanation for refusing a request, if it sent one. */
+const errorDetail = async (res: Response): Promise<string | null> => {
+  if (!isJsonResponse(res)) return null;
+  const data = await res.json().catch(() => null);
+  return typeof data?.detail === "string" ? data.detail : null;
+};
+
+/** Trades the Google sign-in for an API session. Does nothing while the API is unreachable. */
+async function exchangeGoogleToken(accessToken: string, email: string): Promise<void> {
+  const res = await postJson("/auth/google", { access_token: accessToken });
+  if (!res?.ok || !isJsonResponse(res)) return;
+  const data = await res.json().catch(() => null);
+  // The user may have logged out or switched accounts while this was in flight.
+  const current = localStorage.getItem(LOCAL_STORAGE_KEY);
+  if (data?.token && current && JSON.parse(current).email === email) {
+    localStorage.setItem("tp_auth_token", data.token);
+  }
+}
+
 let inflightBackendSync: Promise<boolean> | null = null;
 
 async function syncSessionWithBackend(email: string, name: string, password: string): Promise<boolean> {
@@ -97,12 +123,7 @@ async function syncSessionWithBackend(email: string, name: string, password: str
 
   inflightBackendSync = (async () => {
     try {
-      const loginRes = await fetch("/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ email, password }),
-        credentials: "include",
-      }).catch(() => null);
+      const loginRes = await postJson("/auth/login", { email, password });
 
       if (loginRes && loginRes.ok && isJsonResponse(loginRes)) {
         const data = await loginRes.json().catch(() => null);
@@ -113,12 +134,9 @@ async function syncSessionWithBackend(email: string, name: string, password: str
       }
 
       if (loginRes && loginRes.status === 401) {
-        const signupRes = await fetch("/auth/signup", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ name: name || email.split("@")[0] || "Traveler", email, password }),
-          credentials: "include",
-        }).catch(() => null);
+        const signupRes = await postJson("/auth/signup", {
+          name: name || email.split("@")[0] || "Traveler", email, password,
+        });
 
         if (signupRes && signupRes.ok && isJsonResponse(signupRes)) {
           const data = await signupRes.json().catch(() => null);
@@ -175,11 +193,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const users = getRegisteredUsers();
     const record = users.find((u) => u.email.toLowerCase() === current!.email.toLowerCase());
-    const password =
-      record?.password ||
-      (current.id === DEFAULT_DEMO_USER.id ? "Password123!" : current.id.startsWith("u_google_") ? "GoogleOAuthUser123!" : "");
+    const password = record?.password || (current.id === DEFAULT_DEMO_USER.id ? "Password123!" : "");
 
-    if (!password) return false;
+    // Google accounts have no password; they get their API session when they sign in.
+    if (!password || LEGACY_SHARED_PASSWORDS.has(password)) return false;
     return syncSessionWithBackend(current.email, current.name, password);
   };
 
@@ -197,11 +214,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         Authorization: `Bearer ${token}`,
       };
 
-      const res = await fetch("/auth/me", {
-        method: "GET",
-        headers,
-        credentials: "include",
-      }).catch(() => null);
+      const res = await authFetch("/auth/me", { method: "GET", headers });
 
       if (res && res.ok && isJsonResponse(res)) {
         const data = await res.json().catch(() => null);
@@ -242,116 +255,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (payload: LoginPayload): Promise<AuthUser> => {
-    const cleanEmail = payload.email.trim().toLowerCase();
-    const cleanPassword = payload.password.trim();
-
     // 1. Attempt backend if real API exists
-    try {
-      const res = await fetch("/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(payload),
-        credentials: "include",
-      }).catch(() => null);
-
-      if (res && res.ok && isJsonResponse(res)) {
-        const data = await res.json().catch(() => null);
-        if (data) {
-          const userData: AuthUser = data.user || data;
-          setUser(userData);
-          if (data.token) {
-            localStorage.setItem("tp_auth_token", data.token);
-          }
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(userData));
-          return userData;
+    const res = await postJson("/auth/login", payload);
+    if (res?.ok && isJsonResponse(res)) {
+      const data = await res.json().catch(() => null);
+      if (data) {
+        const userData: AuthUser = data.user || data;
+        setUser(userData);
+        if (data.token) {
+          localStorage.setItem("tp_auth_token", data.token);
         }
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(userData));
+        return userData;
       }
-    } catch {
-      // Backend unavailable; proceed to local store
+    }
+    if (res?.status === 403) {
+      throw new Error((await errorDetail(res)) || "This account cannot log in.");
     }
 
-    // 2. Client-side verified authentication
-    const users = getRegisteredUsers();
-    const existing = users.find((u) => u.email.toLowerCase() === cleanEmail);
+    // 2. Accounts saved on this device. An unknown email is an error, never a new account.
+    const existing = checkLocalLogin(getRegisteredUsers(), payload.email, payload.password);
 
-    if (existing) {
-      if (existing.password && cleanPassword && existing.password !== cleanPassword) {
-        throw new Error("Incorrect password. Please try again or use Quick Demo.");
-      }
-
-      let profileData: any = null;
-      try {
-        const raw = localStorage.getItem(`tp_profile_${existing.id}`);
-        if (raw) profileData = JSON.parse(raw);
-      } catch {
-        // ignore
-      }
-
-      const authUser: AuthUser = {
-        id: existing.id,
-        name: profileData?.name || existing.name,
-        email: existing.email,
-        handle: profileData?.handle || existing.handle,
-        avatar: profileData?.avatar || existing.avatar,
-        bio: profileData?.bio || existing.bio,
-        location: profileData?.location || existing.location || "",
-        website: profileData?.website || existing.website || "",
-        cover: profileData?.cover || existing.cover || "",
-        role: existing.role || "user",
-      };
-      setUser(authUser);
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(authUser));
-      window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: authUser }));
-      return authUser;
-    }
-
-    // Allow logging into newly created session or demo user
-    const newId = `u_${Date.now()}`;
-    const newName = cleanEmail.split("@")[0].replace(/[._]/g, " ");
-    const newHandle = `@${cleanEmail.split("@")[0].replace(/[^a-z0-9]/g, "") || "traveller"}`;
-    const newUser: AuthUser = {
-      id: newId,
-      name: newName,
-      email: cleanEmail,
-      handle: newHandle,
-      bio: "Excited to explore the world with Travel Plan.",
-      location: "",
-      website: "",
-      avatar: "",
-      cover: "",
-      role: "user",
-    };
-    users.push({ ...newUser, password: cleanPassword || "Password123!" });
-    saveRegisteredUsers(users);
-
+    let profileData: any = null;
     try {
-      localStorage.setItem(`tp_profile_${newId}`, JSON.stringify({
-        name: newUser.name,
-        handle: newUser.handle,
-        bio: newUser.bio,
-        location: "",
-        website: "",
-        avatar: "",
-        cover: "",
-      }));
-      localStorage.setItem(`tp_settings_${newId}`, JSON.stringify({
-        email: cleanEmail,
-        twoFactor: false,
-        nEmailReminders: true, nEmailComments: true, nEmailInvites: true, nEmailNews: false,
-        nPushEdits: true, nPushComments: false, nPushDeals: false, digest: "weekly",
-        visibility: "public", showMap: true, showTrips: true, showGuides: true,
-        findByEmail: false, analytics: true, language: "en", currency: "usd",
-        dateFormat: "mdy", weekStart: "sun", distance: "km", temp: "c", clock: "24",
-        connected: ["google"], plan: "free",
-      }));
+      const raw = localStorage.getItem(`tp_profile_${existing.id}`);
+      if (raw) profileData = JSON.parse(raw);
     } catch {
       // ignore
     }
 
-    setUser(newUser);
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(newUser));
-    window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: newUser }));
-    return newUser;
+    const authUser: AuthUser = {
+      id: existing.id,
+      name: profileData?.name || existing.name,
+      email: existing.email,
+      handle: profileData?.handle || existing.handle,
+      avatar: profileData?.avatar || existing.avatar,
+      bio: profileData?.bio || existing.bio,
+      location: profileData?.location || existing.location || "",
+      website: profileData?.website || existing.website || "",
+      cover: profileData?.cover || existing.cover || "",
+      role: existing.role || "user",
+    };
+    setUser(authUser);
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(authUser));
+    window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: authUser }));
+    return authUser;
   };
 
   const signup = async (payload: SignupPayload): Promise<AuthUser> => {
@@ -360,29 +308,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const cleanPassword = payload.password.trim();
 
     // 1. Attempt backend if real API exists
-    try {
-      const res = await fetch("/auth/signup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(payload),
-        credentials: "include",
-      }).catch(() => null);
-
-      if (res && res.ok && isJsonResponse(res)) {
-        const data = await res.json().catch(() => null);
-        if (data) {
-          const userData: AuthUser = data.user || data;
-          setUser(userData);
-          if (data.token) {
-            localStorage.setItem("tp_auth_token", data.token);
-          }
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(userData));
-          window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: userData }));
-          return userData;
+    const res = await postJson("/auth/signup", payload);
+    if (res?.ok && isJsonResponse(res)) {
+      const data = await res.json().catch(() => null);
+      if (data) {
+        const userData: AuthUser = data.user || data;
+        setUser(userData);
+        if (data.token) {
+          localStorage.setItem("tp_auth_token", data.token);
         }
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(userData));
+        window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: userData }));
+        return userData;
       }
-    } catch {
-      // Backend unavailable; proceed to local store
+    }
+    if (res?.status === 400) {
+      const detail = await errorDetail(res);
+      if (detail) throw new Error(detail);
     }
 
     // 2. Client-side verified registration
@@ -439,11 +381,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return newUser;
   };
 
-  const loginWithGoogleAccount = async (account: GoogleAccountProfile): Promise<AuthUser> => {
+  const loginWithGoogleAccount = async (account: GoogleProfile): Promise<AuthUser> => {
     const cleanEmail = account.email.trim().toLowerCase();
     const cleanName = account.name.trim();
     const handleName = cleanName.toLowerCase().replace(/[^a-z0-9]/g, "") || "googleuser";
-    const userId = `u_google_${cleanEmail.replace(/[^a-z0-9]/g, "_")}`;
+    // Someone who first signed up by email keeps the same ID, and so the same trips.
+    const registered = getRegisteredUsers().find((u) => u.email.toLowerCase() === cleanEmail);
+    const userId = registered?.id || `u_google_${cleanEmail.replace(/[^a-z0-9]/g, "_")}`;
 
     // Load previously saved profile for this user ID if it exists
     let existingProfile: any = null;
@@ -486,7 +430,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (existingIndex >= 0) {
       users[existingIndex] = { ...users[existingIndex], ...authUser };
     } else {
-      users.push({ ...authUser, password: "GoogleOAuthUser123!" });
+      users.push(authUser);
     }
     saveRegisteredUsers(users);
 
@@ -519,88 +463,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(authUser);
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(authUser));
     window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: authUser }));
-    await syncSessionWithBackend(cleanEmail, authUser.name, "GoogleOAuthUser123!");
+    // Not awaited: signing in must not wait on the API.
+    void exchangeGoogleToken(account.accessToken, cleanEmail);
     return authUser;
-  };
-
-  const loginWithSocial = async (provider: string): Promise<AuthUser> => {
-    const id = provider.toLowerCase();
-    if (id === "google") {
-      const saved = getSavedGoogleAccounts();
-      if (saved.length > 0) {
-        return loginWithGoogleAccount(saved[0]);
-      }
-      throw new Error("No Google account selected. Please choose or enter your Google account.");
-    }
-
-    const profiles: Record<string, Partial<AuthUser>> = {
-      apple: {
-        name: "Jordan Lee",
-        email: "jordan.apple@icloud.com",
-        handle: "@jordanlee",
-      },
-      facebook: {
-        name: "Sam Parker",
-        email: "sam.parker@facebook.com",
-        handle: "@samparker",
-      },
-    };
-
-    const profile = profiles[id] || {
-      name: `${provider} Traveler`,
-      email: `${id}.user@travelplan.app`,
-      handle: `@${id}user`,
-    };
-
-    const userId = `u_${id}_${Date.now()}`;
-    const user: AuthUser = {
-      id: userId,
-      name: profile.name || "Traveler",
-      email: profile.email || "user@travelplan.app",
-      handle: profile.handle || "@traveler",
-      bio: `Signed in via ${provider}.`,
-      location: "",
-      website: "",
-      avatar: "",
-      cover: "",
-      role: "user",
-    };
-
-    const users = getRegisteredUsers();
-    if (!users.some((u) => u.email.toLowerCase() === user.email.toLowerCase())) {
-      users.push({ ...user, password: "SocialUser123!" });
-      saveRegisteredUsers(users);
-    }
-
-    try {
-      localStorage.setItem(`tp_profile_${userId}`, JSON.stringify({
-        name: user.name,
-        handle: user.handle,
-        bio: user.bio,
-        location: "",
-        website: "",
-        avatar: "",
-        cover: "",
-      }));
-      localStorage.setItem(`tp_settings_${userId}`, JSON.stringify({
-        email: user.email,
-        twoFactor: false,
-        nEmailReminders: true, nEmailComments: true, nEmailInvites: true, nEmailNews: false,
-        nPushEdits: true, nPushComments: false, nPushDeals: false, digest: "weekly",
-        visibility: "public", showMap: true, showTrips: true, showGuides: true,
-        findByEmail: false, analytics: true, language: "en", currency: "usd",
-        dateFormat: "mdy", weekStart: "sun", distance: "km", temp: "c", clock: "24",
-        connected: [id], plan: "free",
-      }));
-    } catch {
-      // ignore
-    }
-
-    setUser(user);
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(user));
-    window.dispatchEvent(new CustomEvent("tp_auth_changed", { detail: user }));
-    await syncSessionWithBackend(user.email, user.name, "SocialUser123!");
-    return user;
   };
 
   const loginAsDemo = async (): Promise<AuthUser> => {
@@ -627,11 +492,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async (): Promise<void> => {
     try {
       const token = localStorage.getItem("tp_auth_token");
-      await fetch("/auth/logout", {
+      await authFetch("/auth/logout", {
         method: "POST",
-        credentials: "include",
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      }).catch(() => null);
+      });
     } catch {
       // Ignore network errors
     } finally {
@@ -674,7 +538,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: !!user,
         login,
         signup,
-        loginWithSocial,
         loginWithGoogleAccount,
         loginAsDemo,
         logout,

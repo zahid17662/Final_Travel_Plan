@@ -17,6 +17,9 @@ class UserLogin(BaseModel):
     email: EmailStr
     password: str
 
+class GoogleLogin(BaseModel):
+    access_token: str = Field(..., min_length=10, max_length=4096)
+
 class UserResponse(BaseModel):
     id: str
     name: SafeStr

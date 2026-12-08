@@ -1,10 +1,11 @@
 import re
+import secrets
 from typing import Optional
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Response, status
 from fastapi.responses import RedirectResponse
 import psycopg
 from app.core.rate_limit import auth_rate_limit
-from app.core.config import COOKIE_SAMESITE, COOKIE_SECURE, ENABLE_DEMO_OAUTH
+from app.core.config import COOKIE_SAMESITE, COOKIE_SECURE, ENABLE_DEMO_OAUTH, GOOGLE_CLIENT_ID
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -15,9 +16,13 @@ from app.core.security import (
     verify_password,
 )
 from app.db.session import get_db
-from app.schemas.schemas import AuthResponse, UserLogin, UserResponse, UserSignup
+from app.schemas.schemas import AuthResponse, GoogleLogin, UserLogin, UserResponse, UserSignup
+from app.services.google_auth import GoogleAuthError, fetch_google_profile
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+# Earlier web builds registered every social sign-in with one of these, so they are public.
+_LEGACY_SHARED_PASSWORDS = frozenset({"GoogleOAuthUser123!", "SocialUser123!"})
 
 @router.post("/signup", response_model=AuthResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(auth_rate_limit)])
 def signup(payload: UserSignup, response: Response, db: psycopg.Connection = Depends(get_db)):
@@ -95,7 +100,11 @@ def login(payload: UserLogin, response: Response, db: psycopg.Connection = Depen
         )
         user = cur.fetchone()
 
-    if not user or not verify_password(payload.password, user["hashed_password"]):
+    if (
+        not user
+        or payload.password in _LEGACY_SHARED_PASSWORDS
+        or not verify_password(payload.password, user["hashed_password"])
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
@@ -140,7 +149,65 @@ def login(payload: UserLogin, response: Response, db: psycopg.Connection = Depen
     return AuthResponse(user=UserResponse(**user_dict), token=access_token, refresh_token=refresh_token)
 
 
-@router.post("/refresh", response_model=AuthResponse, dependencies=[Depends(auth_rate_limit)])
+@router.post("/google", response_model=AuthResponse, dependencies=[Depends(auth_rate_limit)])
+def google_login(payload: GoogleLogin, response: Response, db: psycopg.Connection = Depends(get_db)):
+    """Sign in, or sign up on first use, with a Google account Google has verified."""
+    if not GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Google sign-in is not set up.")
+    try:
+        profile = fetch_google_profile(payload.access_token, GOOGLE_CLIENT_ID)
+    except GoogleAuthError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Google sign-in failed.")
+
+    email = profile["email"]
+    with db.cursor() as cur:
+        cur.execute(
+            "SELECT id, email, name, handle, role, avatar_url, bio, is_active, token_version FROM users WHERE email = %s",
+            (email,),
+        )
+        user = cur.fetchone()
+
+        if not user:
+            user_id = generate_id()
+            base_handle = re.sub(r"[^a-z0-9]", "", email.split("@")[0]) or "traveller"
+            handle = f"@{base_handle}"
+            cur.execute("SELECT 1 FROM users WHERE handle = %s", (handle,))
+            if cur.fetchone():
+                handle = f"@{base_handle}_{user_id[:6]}"
+            cur.execute(
+                """
+                INSERT INTO users (id, email, hashed_password, name, handle, role, avatar_url, bio)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING id, email, name, handle, role, avatar_url, bio, is_active, token_version
+                """,
+                # Random password: this account is only reachable through Google.
+                (user_id, email, get_password_hash(secrets.token_urlsafe(32)), profile["name"][:100],
+                 handle, "user", profile["avatar_url"], "Ready to explore the world."),
+            )
+            user = cur.fetchone()
+
+    if not user["is_active"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is deactivated. Please contact support.",
+        )
+
+    version = user.get("token_version", 0)
+    access_token = create_access_token({"sub": user["id"], "email": user["email"], "role": user["role"], "tv": version})
+    refresh = create_refresh_token({"sub": user["id"], "tv": version})
+    for key, value, days in (("access_token", access_token, 7), ("refresh_token", refresh, 30)):
+        response.set_cookie(
+            key=key,
+            value=value,
+            httponly=True,
+            max_age=60 * 60 * 24 * days,
+            samesite=COOKIE_SAMESITE,
+            secure=COOKIE_SECURE,
+        )
+    return AuthResponse(user=UserResponse(**user), token=access_token, refresh_token=refresh)
+
+
+@router.post("/refresh",response_model=AuthResponse, dependencies=[Depends(auth_rate_limit)])
 def refresh_token(
     response: Response,
     refresh_token: str = Cookie(None),

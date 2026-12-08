@@ -6,7 +6,6 @@ import { Button, EyeIcon, EyeOffIcon, Input, useToast } from "../../components/u
 import { useAuth } from "../../context/AuthContext";
 import AuthLayout from "./AuthLayout";
 import SocialButtons from "./SocialButtons";
-import GoogleAccountChooserModal from "../../components/auth/GoogleAccountChooserModal";
 import {
   loginSchema,
   signupSchema,
@@ -22,7 +21,6 @@ function LoginForm() {
   const { login, loginAsDemo } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [googleOpen, setGoogleOpen] = useState(false);
 
   const {
     register,
@@ -72,19 +70,13 @@ function LoginForm() {
 
   return (
     <>
-      <GoogleAccountChooserModal
-        open={googleOpen}
-        onClose={() => setGoogleOpen(false)}
-        onSuccess={() => navigate("/home")}
-      />
-
       <h2 className="text-3xl font-extrabold tracking-tight">Log in</h2>
       <p className="mt-2 text-sm text-navy/60">
         Welcome back. Pick up your trips where you left them.
       </p>
 
       <div className="mt-6">
-        <SocialButtons onGoogleClick={() => setGoogleOpen(true)} />
+        <SocialButtons />
       </div>
 
       <div
@@ -188,7 +180,6 @@ function SignupForm() {
   const { signup, loginAsDemo } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [googleOpen, setGoogleOpen] = useState(false);
 
   const {
     register,
@@ -240,19 +231,13 @@ function SignupForm() {
 
   return (
     <>
-      <GoogleAccountChooserModal
-        open={googleOpen}
-        onClose={() => setGoogleOpen(false)}
-        onSuccess={() => navigate("/home")}
-      />
-
       <h2 className="text-3xl font-extrabold tracking-tight">Create your account</h2>
       <p className="mt-2 text-sm text-navy/60">
         Free to use. Plan solo or with your whole crew.
       </p>
 
       <div className="mt-6">
-        <SocialButtons onGoogleClick={() => setGoogleOpen(true)} />
+        <SocialButtons />
       </div>
 
       <div

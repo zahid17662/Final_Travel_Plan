@@ -61,6 +61,8 @@ COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "none" if IS_PRODUCTION else "lax
 
 # The /auth/{provider}/login endpoint is a passwordless DEMO flow. Never enable it in production.
 ENABLE_DEMO_OAUTH = _env_flag("ENABLE_DEMO_OAUTH", default=False)
+# Public OAuth client ID for "Continue with Google". Same value as the frontend's VITE_GOOGLE_CLIENT_ID.
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 # Swagger/ReDoc exposure.
 ENABLE_API_DOCS = _env_flag("ENABLE_API_DOCS", default=not IS_PRODUCTION)
 

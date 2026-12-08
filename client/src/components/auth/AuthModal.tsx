@@ -9,7 +9,6 @@ interface AuthModalProps {
   initialMode?: "login" | "signup";
   onClose: () => void;
   onSuccess?: () => void;
-  onOpenGoogleAccountChooser?: () => void;
 }
 
 export default function AuthModal({
@@ -17,7 +16,6 @@ export default function AuthModal({
   initialMode = "login",
   onClose,
   onSuccess,
-  onOpenGoogleAccountChooser,
 }: AuthModalProps) {
   const [mode, setMode] = useState<"login" | "signup">(initialMode);
 
@@ -154,12 +152,6 @@ export default function AuthModal({
         {/* Social Authentication */}
         <div>
           <SocialButtons
-            onGoogleClick={() => {
-              if (onOpenGoogleAccountChooser) {
-                onClose();
-                onOpenGoogleAccountChooser();
-              }
-            }}
             onSuccess={() => {
               onClose();
               if (onSuccess) onSuccess();
