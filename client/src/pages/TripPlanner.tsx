@@ -563,7 +563,7 @@ function Planner({ initial }: { initial: Trip }) {
         )}
 
         {/* MIDDLE PANE: Cover Photo, Floating Title Card, Explore Carousel, Places (Matching Screenshot 1) */}
-        <div ref={scroller} className={`min-h-0 flex-1 overflow-y-auto ${mobile === "map" ? "hidden" : "block"} lg:w-[48%] lg:flex-none`}>
+        <div ref={scroller} className={`min-h-0 flex-1 overflow-y-auto ${mobile === "map" ? "hidden" : "block"} lg:min-w-0 lg:flex-[48_1_0%]`}>
           {/* Cover Header */}
           <header className="relative">
             <div className="relative h-48 sm:h-64 w-full overflow-hidden bg-navy-900">
@@ -775,7 +775,7 @@ function Planner({ initial }: { initial: Trip }) {
         </div>
 
         {/* RIGHT PANE: Interactive Google Leaflet Map (Matching Screenshot 1) */}
-        <aside aria-label="Map" className={`relative z-0 min-h-0 flex-1 p-0 lg:block lg:w-[52%] lg:flex-none ${mobile === "list" ? "hidden" : ""}`}>
+        <aside aria-label="Map" className={`relative z-0 min-h-0 flex-1 p-0 lg:block lg:min-w-0 lg:flex-[52_1_0%] ${mobile === "list" ? "hidden" : ""}`}>
           <MapPanel
             destination={trip.destination}
             places={doc.places}

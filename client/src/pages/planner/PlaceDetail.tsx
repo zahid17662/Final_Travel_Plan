@@ -4,18 +4,28 @@ import { ClockIcon } from "./glyphs";
 import { placeInfo } from "./itineraryData";
 import { unsplash } from "../../components/ui";
 import GoogleLeafletMap from "../../components/map/GoogleLeafletMap";
-import { getGoogleMapsSearchUrl, resolveLocation } from "../../data/geo";
+import { getGoogleMapsSearchUrl } from "../../data/geo";
+import { usePinLocations } from "../../hooks/usePinLocations";
 
-export type Candidate = { id?: string; name: string; category: string; rating?: number; x: number; y: number; day?: number };
+export type Candidate = { id?: string; name: string; category: string; rating?: number; x: number; y: number; day?: number; lat?: number; lng?: number };
 
-function MiniMap({ x, y, name, city }: { x: number; y: number; name?: string; city?: string }) {
-  const [lat, lng] = resolveLocation(name || "", city, { x, y });
+function MiniMap({ name, city, lat: savedLat, lng: savedLng }: { name: string; city: string; lat?: number; lng?: number }) {
+  const pins = usePinLocations([{ id: "detail", name, lat: savedLat, lng: savedLng }], city);
+  const at = pins?.positions.detail;
+  if (!at) {
+    return (
+      <div className="grid h-44 w-full place-items-center rounded-2xl bg-ocean-100 text-xs font-semibold text-navy/60">
+        {pins ? "Couldn't find this place on the map." : "Finding it on the map…"}
+      </div>
+    );
+  }
+  const [lat, lng] = at;
   return (
     <div className="relative h-44 w-full overflow-hidden rounded-2xl bg-ocean-100 shadow-card">
       <GoogleLeafletMap
         center={[lat, lng]}
         zoom={15}
-        markers={[{ id: "detail", name: name || "Place", lat, lng }]}
+        markers={[{ id: "detail", name, lat, lng }]}
         showRouteLines={false}
         showControls={true}
         allowLayerSwitch={true}
@@ -75,7 +85,7 @@ export default function PlaceDetail({ place, city, days, onClose, onSubmit }: {
           <div className="flex gap-2"><dt className="mt-0.5 text-navy/55"><PinIcon size={16} /><span className="sr-only">Address</span></dt><dd>{info.address}</dd></div>
           <div className="flex gap-2"><dt className="mt-0.5 text-navy/55"><ClockIcon size={16} /><span className="sr-only">Hours</span></dt><dd>{info.hours}</dd></div>
         </dl>
-        <MiniMap x={place.x} y={place.y} name={place.name} city={city} />
+        <MiniMap name={place.name} city={city} lat={place.lat} lng={place.lng} />
         <section aria-label="Reviews">
           <h3 className="mb-3 text-sm font-extrabold">Reviews</h3>
           <ul className="space-y-3">

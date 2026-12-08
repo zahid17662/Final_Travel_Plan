@@ -12,8 +12,9 @@ import {
   getCityCenter,
   getGoogleMapsDirectionsUrl,
   getGoogleMapsSearchUrl,
-  resolveLocation,
+  type LatLng,
 } from "../../data/geo";
+import { usePinLocations } from "../../hooks/usePinLocations";
 
 type Nearby = { id: string; name: string; x: number; y: number; lat?: number; lng?: number };
 
@@ -45,39 +46,41 @@ export default function MapPanel({
   const [clickCoords, setClickCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [newPlaceName, setNewPlaceName] = useState("");
 
-  const cityCenter = useMemo(() => getCityCenter(destination), [destination]);
+  const pins = usePinLocations([...places, ...nearby], destination);
+  const centerLat = pins?.center?.[0];
+  const centerLng = pins?.center?.[1];
+  // Keyed by value: the map re-fits whenever this array changes.
+  const cityCenter = useMemo<LatLng>(
+    () => (centerLat !== undefined && centerLng !== undefined ? [centerLat, centerLng] : getCityCenter(destination)),
+    [centerLat, centerLng, destination],
+  );
 
-  // Convert places to MapMarkers with real-world coordinates
+  // Convert places to MapMarkers; a place still being looked up has no pin yet
   const markers: MapMarker[] = useMemo(() => {
-    const list: MapMarker[] = places.map((p, idx) => {
-      const [lat, lng] = resolveLocation(p.name, destination, p);
-      return {
+    const list: MapMarker[] = places.flatMap((p, idx) => {
+      const at = pins?.positions[p.id];
+      if (!at) return [];
+      return [{
         id: p.id,
         name: p.name,
-        lat,
-        lng,
+        lat: at[0],
+        lng: at[1],
         label: idx + 1,
         category: p.category,
         rating: p.rating,
         note: p.note,
         photo: p.photo,
         isNearby: false,
-      };
+      }];
     });
 
     nearby.forEach((n) => {
-      const [lat, lng] = resolveLocation(n.name, destination, n);
-      list.push({
-        id: n.id,
-        name: n.name,
-        lat,
-        lng,
-        isNearby: true,
-      });
+      const at = pins?.positions[n.id];
+      if (at) list.push({ id: n.id, name: n.name, lat: at[0], lng: at[1], isNearby: true });
     });
 
     return list;
-  }, [places, nearby, destination]);
+  }, [places, nearby, pins]);
 
   const selected = places.find((p) => p.id === selectedId);
   const selectedMarker = markers.find((m) => m.id === selectedId);
