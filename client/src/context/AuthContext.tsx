@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { GoogleProfile } from "../services/googleAuth";
-import { checkLocalLogin, LEGACY_SHARED_PASSWORDS } from "../services/localAuth";
+import { checkLocalLogin, findAccountToClaim, LEGACY_SHARED_PASSWORDS } from "../services/localAuth";
 
 export interface AuthUser {
   id: string;
@@ -84,7 +84,7 @@ const isJsonResponse = (res: Response) => {
 };
 
 // Without a limit, an unreachable API leaves the buttons spinning for minutes.
-const AUTH_TIMEOUT_MS = 8000;
+const AUTH_TIMEOUT_MS = 5000;
 
 const authFetch = (path: string, init: RequestInit) =>
   fetch(path, { ...init, credentials: "include", signal: AbortSignal.timeout(AUTH_TIMEOUT_MS) }).catch(() => null);
@@ -329,12 +329,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // 2. Client-side verified registration
     const users = getRegisteredUsers();
-    const existing = users.find((u) => u.email.toLowerCase() === cleanEmail);
-    if (existing) {
-      throw new Error("An account with this email already exists. Please log in instead.");
-    }
+    const claimed = findAccountToClaim(users, cleanEmail);
 
-    const newId = `u_${Date.now()}`;
+    // A claimed account keeps its ID, and so its trips and profile.
+    const newId = claimed?.id || `u_${Date.now()}`;
     const newUser: AuthUser = {
       id: newId,
       name: cleanName,
@@ -348,11 +346,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       role: "user",
     };
 
-    users.push({ ...newUser, password: cleanPassword });
-    saveRegisteredUsers(users);
+    saveRegisteredUsers([...users.filter((u) => u !== claimed), { ...newUser, password: cleanPassword }]);
 
     try {
-      localStorage.setItem(`tp_profile_${newId}`, JSON.stringify({
+      if (!claimed) localStorage.setItem(`tp_profile_${newId}`, JSON.stringify({
         name: newUser.name,
         handle: newUser.handle,
         bio: newUser.bio,
@@ -361,7 +358,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         avatar: "",
         cover: "",
       }));
-      localStorage.setItem(`tp_settings_${newId}`, JSON.stringify({
+      if (!claimed) localStorage.setItem(`tp_settings_${newId}`, JSON.stringify({
         email: cleanEmail,
         twoFactor: false,
         nEmailReminders: true, nEmailComments: true, nEmailInvites: true, nEmailNews: false,

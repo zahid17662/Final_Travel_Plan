@@ -1,11 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { checkLocalLogin } from "./localAuth";
+import { checkLocalLogin, findAccountToClaim } from "./localAuth";
 
 const users = [
   { email: "rahim@gmail.com", password: "Secret123" },
   { email: "google.only@gmail.com" },
   { email: "old.google@gmail.com", password: "GoogleOAuthUser123!" },
 ];
+
+describe("findAccountToClaim", () => {
+  it("lets sign-up give a password to an account that never had a real one", () => {
+    expect(findAccountToClaim(users, "Old.Google@gmail.com")).toBe(users[2]);
+    expect(findAccountToClaim(users, "google.only@gmail.com")).toBe(users[1]);
+  });
+
+  it("finds nothing for a new email", () => {
+    expect(findAccountToClaim(users, "new@gmail.com")).toBeUndefined();
+  });
+
+  it("refuses an email that already has a password", () => {
+    expect(() => findAccountToClaim(users, "rahim@gmail.com")).toThrow(/already exists/i);
+  });
+});
 
 describe("checkLocalLogin", () => {
   it("returns the account for the right password, whatever the email casing", () => {
